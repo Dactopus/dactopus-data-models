@@ -618,6 +618,53 @@ cases:
       - {order_weekday: 4, orders.order_count: 2}
       - {order_weekday: 5, orders.order_count: 2}
       - {order_weekday: 6, orders.order_count: 3}
+  # An expression over metrics: the change of revenue from August to
+  # September by the order's financial status, a segment in one month
+  # only. The metric says what no rows is worth (COALESCE(SUM(...), 0)), so
+  # the part of the other month is 0 and the change is the whole amount.
+  # August: partially_refunded 110 (1001), unpaid 80 (1002), voided 30
+  # (1003). September: partially_refunded 181 (1004) + 169.50 (1008) =
+  # 350.50, refunded 60 (1005) + 210 (1006) = 270, paid 137 (1007),
+  # voided 70 (1010). Changes: paid +137, partially_refunded 350.50 - 110 =
+  # +240.50, refunded +270, unpaid -80, voided 70 - 30 = +40; they add up to
+  # 607.50 = 827.50 - 220, the change without a dimension.
+  - metrics: ["orders.revenue FILTER (WHERE orders.order_month = DATE '2026-09-01') - orders.revenue FILTER (WHERE orders.order_month = DATE '2026-08-01') AS change"]
+    dimensions: [orders.financial_status]
+    order: [orders.financial_status]
+    expected:
+      - {financial_status: "paid", change: 137}
+      - {financial_status: "partially_refunded", change: 240.5}
+      - {financial_status: "refunded", change: 270}
+      - {financial_status: "unpaid", change: -80}
+      - {financial_status: "voided", change: 40}
+  - metrics: ["orders.revenue FILTER (WHERE orders.order_month = DATE '2026-09-01') - orders.revenue FILTER (WHERE orders.order_month = DATE '2026-08-01') AS change"]
+    expected:
+      - {change: 607.5}
+  # The same on another dataset, by discount code, from September to
+  # October: FALL10 (1004, 1008) 350.50 in September and none in October,
+  # -350.50; SEPT10 (1008) 169.50, -169.50; FREESHIP (1011) 40 in October
+  # and none in September, +40. 1008 counts under both its codes, so the
+  # changes do not add up to the one of all orders.
+  - metrics: ["order_discount_codes.code_revenue FILTER (WHERE orders.order_month = DATE '2026-10-01') - order_discount_codes.code_revenue FILTER (WHERE orders.order_month = DATE '2026-09-01') AS change"]
+    dimensions: [order_discount_codes.discount_code]
+    order: [order_discount_codes.discount_code]
+    expected:
+      - {discount_code: "FALL10", change: -350.5}
+      - {discount_code: "FREESHIP", change: 40}
+      - {discount_code: "SEPT10", change: -169.5}
+  # A filter that keeps no order: the count is 0 and the sums are 0, not NULL.
+  - metrics: [orders.order_count, orders.revenue, orders.refunded_amount]
+    filters: ["orders.financial_status = 'no_such_status'"]
+    expected:
+      - {orders.order_count: 0, orders.revenue: 0, orders.refunded_amount: 0}
+  - metrics: [sales_events.net_revenue]
+    filters: ["orders.financial_status = 'no_such_status'"]
+    expected:
+      - {sales_events.net_revenue: 0}
+  - metrics: [order_lines.line_revenue, order_lines.items_sold]
+    filters: ["orders.financial_status = 'no_such_status'"]
+    expected:
+      - {order_lines.line_revenue: 0, order_lines.items_sold: 0}
 window_cases:
   # Retention windows, asked with --windows over a database of their own:
   # the fixture and tests/shopify/windows.sql loaded at once, with no row

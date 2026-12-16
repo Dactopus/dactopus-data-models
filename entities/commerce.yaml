@@ -471,7 +471,7 @@ datasets:
         ai_context:
           synonyms: [orders awaiting payment, unpaid orders, failed orders, pending orders, all orders including unpaid]
       - name: all_orders_total
-        expression: {sql: SUM(total)}
+        expression: {sql: "COALESCE(SUM(total), 0)"}
         description: >
           Totals of orders of every kind (orders.total), the ones the store's
           reports leave out included, by order date. Use it for the value of
@@ -482,7 +482,7 @@ datasets:
         ai_context:
           synonyms: [value of unpaid orders, value of pending orders, amount awaiting payment]
       - name: revenue
-        expression: {sql: SUM(CASE WHEN in_sales_reports THEN total ELSE 0 END)}
+        expression: {sql: "COALESCE(SUM(CASE WHEN in_sales_reports THEN total ELSE 0 END), 0)"}
         description: >
           Orders as placed (orders.total), by order date: goods after
           discounts, shipping and tax (and import duties where collected),
@@ -496,7 +496,7 @@ datasets:
         ai_context:
           synonyms: [gross revenue, orders placed value, booked revenue, order value]
       - name: refunded_amount
-        expression: {sql: SUM(CASE WHEN in_sales_reports THEN refunded_total ELSE 0 END)}
+        expression: {sql: "COALESCE(SUM(CASE WHEN in_sales_reports THEN refunded_total ELSE 0 END), 0)"}
         description: >
           Money paid back on orders, with the tax paid back, by the date of
           the order, whenever the refund was made. For refunds by the date
@@ -546,19 +546,19 @@ datasets:
         ai_context:
           synonyms: [units per transaction, UPT, units per order, average basket size, items per order]
       - name: discount_amount
-        expression: {sql: SUM(CASE WHEN in_sales_reports THEN discount_total ELSE 0 END)}
+        expression: {sql: "COALESCE(SUM(CASE WHEN in_sales_reports THEN discount_total ELSE 0 END), 0)"}
         description: Discounts on goods, without tax, by order date (orders.discount_total).
         datatype: Decimal
         ai_context:
           synonyms: [discounts, discount total, promotions]
       - name: shipping_amount
-        expression: {sql: SUM(CASE WHEN in_sales_reports THEN shipping_total ELSE 0 END)}
+        expression: {sql: "COALESCE(SUM(CASE WHEN in_sales_reports THEN shipping_total ELSE 0 END), 0)"}
         description: Shipping charged, after its discounts and without tax, as on the order, before refunds, by order date.
         datatype: Decimal
         ai_context:
           synonyms: [shipping, shipping total, delivery charges, shipping revenue]
       - name: tax_amount
-        expression: {sql: SUM(CASE WHEN in_sales_reports THEN tax_total ELSE 0 END)}
+        expression: {sql: "COALESCE(SUM(CASE WHEN in_sales_reports THEN tax_total ELSE 0 END), 0)"}
         description: >
           Tax on goods, shipping and any import duties, as on the order, before
           refunds, by order date; store reports show tax net of refunded tax.
@@ -777,7 +777,7 @@ datasets:
         ai_context:
           synonyms: [number of customers, new customers, cohort size, customer base size, unique customers]
       - name: net_amount
-        expression: {sql: SUM(net_total)}
+        expression: {sql: "COALESCE(SUM(net_total), 0)"}
         description: >
           What the customers' orders earned after refunds and cancellations
           (customers.net_total), over all the orders the dataset counts
@@ -993,19 +993,19 @@ datasets:
           synonyms: [returns, returned value, value of returns]
     metrics:
       - name: items_sold
-        expression: {sql: SUM(CASE WHEN in_sales_reports THEN quantity ELSE 0 END)}
+        expression: {sql: "COALESCE(SUM(CASE WHEN in_sales_reports THEN quantity ELSE 0 END), 0)"}
         description: Units of goods ordered, before refunds and cancellations.
         datatype: Integer
         ai_context:
           synonyms: [units sold, quantity sold, items ordered]
       - name: items_net
-        expression: {sql: SUM(CASE WHEN in_sales_reports THEN current_quantity ELSE 0 END)}
+        expression: {sql: "COALESCE(SUM(CASE WHEN in_sales_reports THEN current_quantity ELSE 0 END), 0)"}
         description: Units of goods ordered less those refunded, removed or cancelled.
         datatype: Integer
         ai_context:
           synonyms: [net units, units kept, items after returns]
       - name: line_revenue
-        expression: {sql: SUM(CASE WHEN in_sales_reports THEN line_total ELSE 0 END)}
+        expression: {sql: "COALESCE(SUM(CASE WHEN in_sales_reports THEN line_total ELSE 0 END), 0)"}
         description: >
           Revenue of goods as ordered (order_lines.line_total): after
           discounts, without shipping and tax, before refunds, cancelled orders
@@ -1021,7 +1021,7 @@ datasets:
         ai_context:
           synonyms: [product revenue, sales by product, item revenue, SKU revenue]
       - name: items_returned
-        expression: {sql: SUM(CASE WHEN in_sales_reports THEN returned_quantity ELSE 0 END)}
+        expression: {sql: "COALESCE(SUM(CASE WHEN in_sales_reports THEN returned_quantity ELSE 0 END), 0)"}
         description: >
           Units of goods taken back by refunds and, at Shopify, cancellations
           (order_lines.returned_quantity), by the date of the order, whenever
@@ -1032,7 +1032,7 @@ datasets:
         ai_context:
           synonyms: [units returned, returned items, returns in units]
       - name: line_returned_amount
-        expression: {sql: SUM(CASE WHEN in_sales_reports THEN returned_amount ELSE 0 END)}
+        expression: {sql: "COALESCE(SUM(CASE WHEN in_sales_reports THEN returned_amount ELSE 0 END), 0)"}
         description: >
           Goods taken back by refunds and, at Shopify, cancellations
           (order_lines.returned_amount): after discounts and without tax, by
@@ -1042,7 +1042,7 @@ datasets:
         ai_context:
           synonyms: [returns, returned value, value of returned goods]
       - name: line_net_revenue
-        expression: {sql: SUM(CASE WHEN in_sales_reports THEN line_total - returned_amount ELSE 0 END)}
+        expression: {sql: "COALESCE(SUM(CASE WHEN in_sales_reports THEN line_total - returned_amount ELSE 0 END), 0)"}
         description: >
           Revenue of goods less what was taken back: order_lines.line_revenue
           less order_lines.line_returned_amount, by the date of the order. At
@@ -1178,7 +1178,7 @@ datasets:
           synonyms: [returns]
     metrics:
       - name: category_items_sold
-        expression: {sql: SUM(CASE WHEN in_sales_reports AND is_direct THEN quantity ELSE 0 END)}
+        expression: {sql: "COALESCE(SUM(CASE WHEN in_sales_reports AND is_direct THEN quantity ELSE 0 END), 0)"}
         description: >
           Units of goods ordered in each category (line_categories), as
           order_lines.items_sold, counted in the product's own categories, as
@@ -1188,7 +1188,7 @@ datasets:
         ai_context:
           synonyms: [units sold by category, category units, quantity by category]
       - name: category_revenue
-        expression: {sql: SUM(CASE WHEN in_sales_reports AND is_direct THEN line_total ELSE 0 END)}
+        expression: {sql: "COALESCE(SUM(CASE WHEN in_sales_reports AND is_direct THEN line_total ELSE 0 END), 0)"}
         description: >
           Revenue of goods in each category, as order_lines.line_revenue: after
           discounts, without shipping and tax, before refunds, by the date of
@@ -1210,7 +1210,7 @@ datasets:
         ai_context:
           synonyms: [sales by category, revenue by category, category sales, revenue by product type]
       - name: category_items_returned
-        expression: {sql: SUM(CASE WHEN in_sales_reports AND is_direct THEN returned_quantity ELSE 0 END)}
+        expression: {sql: "COALESCE(SUM(CASE WHEN in_sales_reports AND is_direct THEN returned_quantity ELSE 0 END), 0)"}
         description: >
           Units taken back in each category, as order_lines.items_returned: by
           the date of the order, whenever taken back, counted in the product's
@@ -1221,7 +1221,7 @@ datasets:
         ai_context:
           synonyms: [returns by category, returned units by category]
       - name: category_returned_amount
-        expression: {sql: SUM(CASE WHEN in_sales_reports AND is_direct THEN returned_amount ELSE 0 END)}
+        expression: {sql: "COALESCE(SUM(CASE WHEN in_sales_reports AND is_direct THEN returned_amount ELSE 0 END), 0)"}
         description: >
           Goods taken back in each category, as
           order_lines.line_returned_amount: after discounts and without tax, by
@@ -1231,7 +1231,7 @@ datasets:
         ai_context:
           synonyms: [returns value by category, returned amount by category]
       - name: category_net_revenue
-        expression: {sql: SUM(CASE WHEN in_sales_reports AND is_direct THEN line_total - returned_amount ELSE 0 END)}
+        expression: {sql: "COALESCE(SUM(CASE WHEN in_sales_reports AND is_direct THEN line_total - returned_amount ELSE 0 END), 0)"}
         description: >
           Revenue of goods in each category less what was taken back, as
           order_lines.line_net_revenue, by the date of the order, counted in
@@ -1240,7 +1240,7 @@ datasets:
         ai_context:
           synonyms: [net sales by category, category revenue after returns]
       - name: category_tree_items_sold
-        expression: {sql: SUM(CASE WHEN in_sales_reports THEN quantity ELSE 0 END)}
+        expression: {sql: "COALESCE(SUM(CASE WHEN in_sales_reports THEN quantity ELSE 0 END), 0)"}
         description: >
           Units of goods ordered in a category or in any category under it,
           as order_lines.items_sold: every row of the line, not only its
@@ -1251,7 +1251,7 @@ datasets:
         ai_context:
           synonyms: [units sold in category with subcategories, category tree units, units sold in category and subcategories]
       - name: category_tree_revenue
-        expression: {sql: SUM(CASE WHEN in_sales_reports THEN line_total ELSE 0 END)}
+        expression: {sql: "COALESCE(SUM(CASE WHEN in_sales_reports THEN line_total ELSE 0 END), 0)"}
         description: >
           Revenue of goods in a category or in any category under it, as
           line_categories.category_revenue: after discounts, without shipping
@@ -1276,7 +1276,7 @@ datasets:
         ai_context:
           synonyms: [revenue of category with subcategories, category tree revenue, sales in category and subcategories, revenue including subcategories]
       - name: category_tree_items_returned
-        expression: {sql: SUM(CASE WHEN in_sales_reports THEN returned_quantity ELSE 0 END)}
+        expression: {sql: "COALESCE(SUM(CASE WHEN in_sales_reports THEN returned_quantity ELSE 0 END), 0)"}
         description: >
           Units taken back in a category or in any category under it, as
           order_lines.items_returned: by the date of the order, whenever taken
@@ -1287,7 +1287,7 @@ datasets:
         ai_context:
           synonyms: [returns in category with subcategories, category tree returns, returned units including subcategories]
       - name: category_tree_returned_amount
-        expression: {sql: SUM(CASE WHEN in_sales_reports THEN returned_amount ELSE 0 END)}
+        expression: {sql: "COALESCE(SUM(CASE WHEN in_sales_reports THEN returned_amount ELSE 0 END), 0)"}
         description: >
           Goods taken back in a category or in any category under it, as
           order_lines.line_returned_amount: after discounts and without tax,
@@ -1298,7 +1298,7 @@ datasets:
         ai_context:
           synonyms: [returns value in category with subcategories, returned amount including subcategories]
       - name: category_tree_net_revenue
-        expression: {sql: SUM(CASE WHEN in_sales_reports THEN line_total - returned_amount ELSE 0 END)}
+        expression: {sql: "COALESCE(SUM(CASE WHEN in_sales_reports THEN line_total - returned_amount ELSE 0 END), 0)"}
         description: >
           Revenue of goods in a category or in any category under it less
           what was taken back, as order_lines.line_net_revenue, by the date
@@ -1393,7 +1393,7 @@ datasets:
           synonyms: [returns]
     metrics:
       - name: brand_items_sold
-        expression: {sql: SUM(CASE WHEN in_sales_reports THEN quantity ELSE 0 END)}
+        expression: {sql: "COALESCE(SUM(CASE WHEN in_sales_reports THEN quantity ELSE 0 END), 0)"}
         description: >
           Units of goods ordered of a brand (line_brands), as
           order_lines.items_sold. A line of a WooCommerce product with two
@@ -1402,7 +1402,7 @@ datasets:
         ai_context:
           synonyms: [units sold by brand, brand units, units by vendor]
       - name: brand_revenue
-        expression: {sql: SUM(CASE WHEN in_sales_reports THEN line_total ELSE 0 END)}
+        expression: {sql: "COALESCE(SUM(CASE WHEN in_sales_reports THEN line_total ELSE 0 END), 0)"}
         description: >
           Revenue of goods of a brand (line_brands), as
           order_lines.line_revenue: after discounts, without shipping and tax,
@@ -1413,13 +1413,13 @@ datasets:
         ai_context:
           synonyms: [sales by brand, revenue by brand, brand sales, sales by vendor]
       - name: brand_items_returned
-        expression: {sql: SUM(CASE WHEN in_sales_reports THEN returned_quantity ELSE 0 END)}
+        expression: {sql: "COALESCE(SUM(CASE WHEN in_sales_reports THEN returned_quantity ELSE 0 END), 0)"}
         description: Units of a brand taken back, as order_lines.items_returned, by the date of the order.
         datatype: Integer
         ai_context:
           synonyms: [returns by brand, returned units by brand]
       - name: brand_returned_amount
-        expression: {sql: SUM(CASE WHEN in_sales_reports THEN returned_amount ELSE 0 END)}
+        expression: {sql: "COALESCE(SUM(CASE WHEN in_sales_reports THEN returned_amount ELSE 0 END), 0)"}
         description: >
           Goods of a brand taken back, as order_lines.line_returned_amount:
           after discounts and without tax, by the date of the order.
@@ -1427,7 +1427,7 @@ datasets:
         ai_context:
           synonyms: [returns value by brand, returned amount by brand]
       - name: brand_net_revenue
-        expression: {sql: SUM(CASE WHEN in_sales_reports THEN line_total - returned_amount ELSE 0 END)}
+        expression: {sql: "COALESCE(SUM(CASE WHEN in_sales_reports THEN line_total - returned_amount ELSE 0 END), 0)"}
         description: >
           Revenue of goods of a brand less what was taken back, as
           order_lines.line_net_revenue, by the date of the order.
@@ -1531,7 +1531,7 @@ datasets:
         ai_context:
           synonyms: [uses of a code, times used, coupon usage, orders by discount code, redemptions]
       - name: code_revenue
-        expression: {sql: SUM(CASE WHEN in_sales_reports THEN total ELSE 0 END)}
+        expression: {sql: "COALESCE(SUM(CASE WHEN in_sales_reports THEN total ELSE 0 END), 0)"}
         description: >
           Total of the orders a discount code was used on, as orders.revenue:
           as placed, before refunds, with shipping and tax. An order with two
@@ -1542,7 +1542,7 @@ datasets:
         ai_context:
           synonyms: [revenue by discount code, sales by coupon, sales by discount code]
       - name: code_discount_amount
-        expression: {sql: SUM(CASE WHEN in_sales_reports THEN discount_total ELSE 0 END)}
+        expression: {sql: "COALESCE(SUM(CASE WHEN in_sales_reports THEN discount_total ELSE 0 END), 0)"}
         description: >
           Discounts of the orders a discount code was used on, as
           orders.discount_amount. It is the whole discount of each such
@@ -1674,7 +1674,7 @@ datasets:
         ai_context:
           synonyms: [refunds, number of refunds, returns]
       - name: refunds_total
-        expression: {sql: SUM(CASE WHEN in_sales_reports THEN refunded_amount ELSE 0 END)}
+        expression: {sql: "COALESCE(SUM(CASE WHEN in_sales_reports THEN refunded_amount ELSE 0 END), 0)"}
         description: >
           Money paid back, with the tax paid back, by the date the refund was
           made. For refunds by the date of their order, use
@@ -1772,7 +1772,7 @@ datasets:
           synonyms: [sales amount, change in sales]
     metrics:
       - name: net_revenue
-        expression: {sql: SUM(amount)}
+        expression: {sql: "COALESCE(SUM(amount), 0)"}
         description: >
           Sales as the store's reports count them (sales_events.amount):
           orders less everything refunded on them and, at Shopify, less
