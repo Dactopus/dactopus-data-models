@@ -119,9 +119,9 @@ does not belong here.
 ## Authoring rules
 
 - **Format.** Ossie schema `0.3.0.dev0`, the only version upstream
-  accepts. Expressions in `sql` (`OSSIE_SQL_2026`); `dialects` only for
-  a vendor variant. Mapping, refresh and checks live in the package, so
-  entities stay plain Ossie. The only extension allowed is
+  accepts. Expressions in `sql` (Ossie SQL); `nonportable_dialects`
+  only for a vendor variant. Mapping, refresh and checks live in the
+  package, so entities stay plain Ossie. The only extension allowed is
   dactopus-ossie-clickhouse's `CLICKHOUSE` namespace and its `dedup`
   key; the models use none.
 - **The canon.** A field that two sources provide goes in, also when one
