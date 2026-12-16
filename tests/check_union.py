@@ -22,10 +22,10 @@ across instances puts rows of one under the label of another, even where
 two instances of one fixture give the same values to every other field.
 (Both labels in one question would be plainer, but the executor takes
 no two fields of one name.) A count or a sum (an expression that is one
-COUNT or SUM) is also asked without dimensions, for the total. A metric
-of the time now (CURRENT_TIMESTAMP, CURRENT_DATE) is left out: its
-answer moves between the questions. A question no database answers with
-a row fails.
+COUNT or SUM, also one that gives 0 over no rows) is also asked without
+dimensions, for the total. A metric of the time now (CURRENT_TIMESTAMP,
+CURRENT_DATE) is left out: its answer moves between the questions. A
+question no database answers with a row fails.
 """
 import json
 import math
@@ -50,7 +50,14 @@ def now(item):
 
 
 def additive(item):
-    return isinstance(parse(item), (exp.Sum, exp.Count))
+    """One COUNT or SUM, or one SUM that says what no rows is worth: COALESCE(SUM(x), 0),
+    or CASE WHEN COUNT(*) = 0 THEN 0 ELSE SUM(x) END."""
+    tree = parse(item)
+    if isinstance(tree, exp.Coalesce) and tree.expressions == [exp.Literal.number(0)]:
+        tree = tree.this
+    elif isinstance(tree, exp.Case) and len(tree.args["ifs"]) == 1 and tree.args["ifs"][0].args["true"] == exp.Literal.number(0):
+        tree = tree.args["default"]
+    return isinstance(tree, (exp.Sum, exp.Count))
 
 
 def same(a, b):
