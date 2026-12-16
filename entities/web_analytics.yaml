@@ -225,7 +225,7 @@ datasets:
         ai_context:
           synonyms: [purchaser rate, user key event rate, buyer conversion]
       - name: page_view_count
-        expression: {sql: SUM(page_views)}
+        expression: {sql: "COALESCE(SUM(page_views), 0)"}
         description: Number of pages viewed.
         datatype: Integer
         ai_context:
@@ -348,7 +348,7 @@ datasets:
         ai_context:
           synonyms: [conversions, ecommerce purchases, number of purchases]
       - name: gross_purchase_revenue
-        expression: {sql: SUM(revenue)}
+        expression: {sql: CASE WHEN COUNT(*) = 0 THEN 0 ELSE SUM(revenue) END}
         description: >
           Total value of purchases as the site sent them, in their currency
           (purchases.currency): GA4's gross purchase revenue. Refunds are
@@ -358,15 +358,18 @@ datasets:
           currencies are added as they are: break it down by
           purchases.currency, or use purchases.gross_purchase_revenue_usd
           for a single total. Purchases the site sent without a value add
-          nothing.
+          nothing: a group whose purchases all lack a value shows no value,
+          a group with no purchases 0.
         datatype: Float
         ai_context:
           synonyms: [purchase revenue, ecommerce revenue, tracked revenue, web revenue, GA4 revenue]
       - name: gross_purchase_revenue_usd
-        expression: {sql: SUM(revenue_usd)}
+        expression: {sql: CASE WHEN COUNT(*) = 0 THEN 0 ELSE SUM(revenue_usd) END}
         description: >
           Total value of purchases in US dollars, converted by Google; refunds
-          are not subtracted, as in purchases.gross_purchase_revenue.
+          are not subtracted, as in purchases.gross_purchase_revenue. A group
+          whose purchases all lack a value shows no value, a group with no
+          purchases 0.
         datatype: Float
         ai_context:
           synonyms: [purchase revenue in dollars, USD purchase revenue, web revenue in USD]

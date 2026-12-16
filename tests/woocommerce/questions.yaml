@@ -633,6 +633,58 @@ cases:
       - {order_weekday: 5, orders.order_count: 1}
       - {order_weekday: 6, orders.order_count: 1}
       - {order_weekday: 7, orders.order_count: 1}
+  # An expression over metrics: the change of revenue from September to
+  # October by shipping country, with segments in one month only. The metric
+  # says what no rows is worth (COALESCE(SUM(...), 0)), so the part of the
+  # other month is 0 and the change is the whole amount. Orders the reports
+  # count: September US 104 (70.40) + 109 (30.80) + 111 (33) = 134.20, CA
+  # 110 (46); October US 113 (16.50), DE 117 (66), no country 112 (66), whose
+  # September orders without a country (106, 107, 108, 118, 119) are all left
+  # out of the reports. Changes: CA -46, DE +66, US 16.50 - 134.20 =
+  # -117.70, none +66; they add up to -31.70 = 148.50 - 180.20, the change
+  # without a dimension.
+  - metrics: ["orders.revenue FILTER (WHERE orders.order_month = DATE '2026-10-01') - orders.revenue FILTER (WHERE orders.order_month = DATE '2026-09-01') AS change"]
+    dimensions: [orders.shipping_country]
+    order: [orders.shipping_country]
+    expected:
+      - {shipping_country: "CA", change: -46}
+      - {shipping_country: "DE", change: 66}
+      - {shipping_country: "US", change: -117.7}
+      - {shipping_country: null, change: 66}
+  - metrics: ["orders.revenue FILTER (WHERE orders.order_month = DATE '2026-10-01') - orders.revenue FILTER (WHERE orders.order_month = DATE '2026-09-01') AS change"]
+    expected:
+      - {change: -31.7}
+  # The same on another dataset, by category, from August to October. The
+  # lines of 101 (August) and of 117 (October) are in Accessories, Gifts and
+  # Kitchen & Dining, 40 and 50 each: +10; T-Shirts 30 (101) and 60 (112):
+  # +30. Clothing is T-Shirts' parent, a category no line is directly in:
+  # category_revenue counts none, 0 in both months. Uncategorized, 113's
+  # line of 10, is in October only: +10. 103's line of 25 has no category
+  # and is in August only: -25.
+  - metrics: ["line_categories.category_revenue FILTER (WHERE orders.order_month = DATE '2026-10-01') - line_categories.category_revenue FILTER (WHERE orders.order_month = DATE '2026-08-01') AS change"]
+    dimensions: [line_categories.category]
+    order: [line_categories.category]
+    expected:
+      - {category: "Accessories", change: 10}
+      - {category: "Clothing", change: 0}
+      - {category: "Gifts", change: 10}
+      - {category: "Kitchen & Dining", change: 10}
+      - {category: "T-Shirts", change: 30}
+      - {category: "Uncategorized", change: 10}
+      - {category: null, change: -25}
+  # A filter that keeps no order: the count is 0 and the sums are 0, not NULL.
+  - metrics: [orders.order_count, orders.revenue, orders.refunded_amount]
+    filters: ["orders.financial_status = 'no_such_status'"]
+    expected:
+      - {orders.order_count: 0, orders.revenue: 0, orders.refunded_amount: 0}
+  - metrics: [sales_events.net_revenue]
+    filters: ["orders.financial_status = 'no_such_status'"]
+    expected:
+      - {sales_events.net_revenue: 0}
+  - metrics: [order_lines.line_revenue, order_lines.items_sold]
+    filters: ["orders.financial_status = 'no_such_status'"]
+    expected:
+      - {order_lines.line_revenue: 0, order_lines.items_sold: 0}
 window_cases:
   # Retention windows, asked with --windows over a database of their own:
   # the fixture and tests/woocommerce/windows.sql synced at once, with no
