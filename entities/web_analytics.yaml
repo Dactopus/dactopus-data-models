@@ -358,8 +358,8 @@ datasets:
           currencies are added as they are: break it down by
           purchases.currency, or use purchases.gross_purchase_revenue_usd
           for a single total. Purchases the site sent without a value add
-          nothing: a group whose purchases all lack a value shows no value,
-          a group with no purchases 0.
+          nothing: a group whose purchases all lack a value is empty, a
+          group with no purchases 0.
         datatype: Float
         ai_context:
           synonyms: [purchase revenue, ecommerce revenue, tracked revenue, web revenue, GA4 revenue]
@@ -368,7 +368,7 @@ datasets:
         description: >
           Total value of purchases in US dollars, converted by Google; refunds
           are not subtracted, as in purchases.gross_purchase_revenue. A group
-          whose purchases all lack a value shows no value, a group with no
+          whose purchases all lack a value is empty, a group with no
           purchases 0.
         datatype: Float
         ai_context:
