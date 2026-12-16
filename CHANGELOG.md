@@ -5,6 +5,15 @@ versions follow [Semantic Versioning](https://semver.org) as the
 README's [Versioning](README.md#versioning) section applies them. What a
 deployment does to move to a release: [UPGRADING.md](UPGRADING.md).
 
+## [0.14.0] - 2026-12-17
+
+_A sum over no rows answers 0 now, which changes a question that looks for missing groups with a sum `IS NULL` ([Upgrading](UPGRADING.md#0140))._
+
+### Changed
+
+- **Breaking:** Answer 0, not empty, for a sum metric over no rows in the commerce and web analytics models; GA4's purchase revenue stays empty where purchases exist and none has a value ([#89](https://github.com/Dactopus/dactopus-data-models/pull/89))
+- Test the models with dactopus-ossie-clickhouse 0.20.0 ([#88](https://github.com/Dactopus/dactopus-data-models/pull/88))
+
 ## [0.13.1] - 2026-11-13
 
 _Moving to it takes three columns in the Shopify input, its orders exported again and one `dbt build --full-refresh` ([Upgrading](UPGRADING.md#0131))._
@@ -334,6 +343,7 @@ _Initial release._
 - Add the GA4 package `sources/ga4`, over the BigQuery export ([`e186a97`](https://github.com/Dactopus/dactopus-data-models/commit/e186a97))
 - Add the web_analytics model `entities/web_analytics.yaml` ([`0076e69`](https://github.com/Dactopus/dactopus-data-models/commit/0076e69))
 
+[0.14.0]: https://github.com/Dactopus/dactopus-data-models/releases/tag/v0.14.0
 [0.13.1]: https://github.com/Dactopus/dactopus-data-models/releases/tag/v0.13.1
 [0.13.0]: https://github.com/Dactopus/dactopus-data-models/releases/tag/v0.13.0
 [0.12.2]: https://github.com/Dactopus/dactopus-data-models/releases/tag/v0.12.2
