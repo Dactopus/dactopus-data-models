@@ -8,7 +8,7 @@ one; after a package, build the unions that read it. A release not
 listed here needs only the new tag. What each release changed:
 [CHANGELOG.md](CHANGELOG.md).
 
-## Unreleased
+## 0.14.0
 
 - A sum metric over no rows answers 0, not NULL: in a group one fact
   lacks, under a filter that keeps no row, and in a part of an
