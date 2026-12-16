@@ -55,7 +55,8 @@ def additive(item):
     tree = parse(item)
     if isinstance(tree, exp.Coalesce) and tree.expressions == [exp.Literal.number(0)]:
         tree = tree.this
-    elif isinstance(tree, exp.Case) and len(tree.args["ifs"]) == 1 and tree.args["ifs"][0].args["true"] == exp.Literal.number(0):
+    elif isinstance(tree, exp.Case) and len(tree.args["ifs"]) == 1 and tree.args["ifs"][0].args["true"] == exp.Literal.number(0) \
+            and tree.args["ifs"][0].this == sqlglot.parse_one("COUNT(*) = 0"):
         tree = tree.args["default"]
     return isinstance(tree, (exp.Sum, exp.Count))
 
