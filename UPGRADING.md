@@ -8,6 +8,15 @@ one; after a package, build the unions that read it. A release not
 listed here needs only the new tag. What each release changed:
 [CHANGELOG.md](CHANGELOG.md).
 
+## Unreleased
+
+- A sum metric over no rows answers 0, not NULL: in a group one fact
+  lacks, under a filter that keeps no row, and in a part of an
+  expression over metrics. GA4's purchase revenue stays empty where
+  purchases exist and none has a value. A saved question, dashboard or
+  agent prompt that finds the groups missing from one fact with a sum
+  `IS NULL` finds none now: use a count of that fact `= 0`.
+
 ## 0.13.1
 
 - Add the billing address to the Shopify input's `orders`; the README's
