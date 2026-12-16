@@ -159,9 +159,8 @@ jobs:
       - uses: astral-sh/setup-uv@v7
         with:
           cache-dependency-glob: .github/workflows/ci.yml
-      # Temporary: the executor's unreleased main, until 0.20.0 is released.
       - name: Install dactopus-ossie-clickhouse
-        run: uv tool install "dactopus-ossie-clickhouse @ git+https://github.com/Dactopus/dactopus-ossie-clickhouse@3559c08babc2a49ab742ed50248d396acdbd757d"
+        run: uv tool install "dactopus-ossie-clickhouse==0.20.0"
       - name: Validate
         run: dactopus-ossie-clickhouse validate entities/*.yaml
       # The grader of the question set (evals/grade.py) on hand-written
@@ -213,9 +212,8 @@ jobs:
       - uses: astral-sh/setup-uv@v7
         with:
           cache-dependency-glob: .github/workflows/ci.yml
-      # Temporary: the executor's unreleased main, until 0.20.0 is released.
       - name: Install dactopus-ossie-clickhouse
-        run: uv tool install "dactopus-ossie-clickhouse @ git+https://github.com/Dactopus/dactopus-ossie-clickhouse@3559c08babc2a49ab742ed50248d396acdbd757d"
+        run: uv tool install "dactopus-ossie-clickhouse==0.20.0"
       # The GA4 sample needs a Google login, so CI runs on hand-written rows
       # (tests/ga4/fixture.sql) and checks the model's answers against numbers
       # derived from them by hand. The first build runs on an empty input, as
@@ -342,9 +340,8 @@ jobs:
       - uses: astral-sh/setup-uv@v7
         with:
           cache-dependency-glob: .github/workflows/ci.yml
-      # Temporary: the executor's unreleased main, until 0.20.0 is released.
       - name: Install dactopus-ossie-clickhouse
-        run: uv tool install "dactopus-ossie-clickhouse @ git+https://github.com/Dactopus/dactopus-ossie-clickhouse@3559c08babc2a49ab742ed50248d396acdbd757d"
+        run: uv tool install "dactopus-ossie-clickhouse==0.20.0"
       # Hand-written rows (tests/shopify/fixture.sql) and the model's answers
       # over them, checked against numbers derived by hand; the first build
       # runs on an empty input. The fixture goes into a database of its own
@@ -565,9 +562,8 @@ jobs:
       - uses: astral-sh/setup-uv@v7
         with:
           cache-dependency-glob: .github/workflows/ci.yml
-      # Temporary: the executor's unreleased main, until 0.20.0 is released.
       - name: Install dactopus-ossie-clickhouse
-        run: uv tool install "dactopus-ossie-clickhouse @ git+https://github.com/Dactopus/dactopus-ossie-clickhouse@3559c08babc2a49ab742ed50248d396acdbd757d"
+        run: uv tool install "dactopus-ossie-clickhouse==0.20.0"
       # Hand-written CDC rows (tests/woocommerce/fixture.sql); the first
       # build runs on an empty input. The fixture goes into a database of
       # its own and reaches the input in syncs, each followed by an
@@ -900,9 +896,8 @@ jobs:
       - uses: astral-sh/setup-uv@v7
         with:
           cache-dependency-glob: .github/workflows/ci.yml
-      # Temporary: the executor's unreleased main, until 0.20.0 is released.
       - name: Install dactopus-ossie-clickhouse
-        run: uv tool install "dactopus-ossie-clickhouse @ git+https://github.com/Dactopus/dactopus-ossie-clickhouse@3559c08babc2a49ab742ed50248d396acdbd757d"
+        run: uv tool install "dactopus-ossie-clickhouse==0.20.0"
       # Hand-written rows (tests/sensor_community/fixture.sql) reach the input
       # in the loads they record, each followed by an incremental run; the
       # first build runs on an empty input. The higher of the two copies of
@@ -1062,9 +1057,8 @@ jobs:
       - uses: astral-sh/setup-uv@v7
         with:
           cache-dependency-glob: .github/workflows/ci.yml
-      # Temporary: the executor's unreleased main, until 0.20.0 is released.
       - name: Install dactopus-ossie-clickhouse
-        run: uv tool install "dactopus-ossie-clickhouse @ git+https://github.com/Dactopus/dactopus-ossie-clickhouse@3559c08babc2a49ab742ed50248d396acdbd757d"
+        run: uv tool install "dactopus-ossie-clickhouse==0.20.0"
       # The instances: each package's fixture built into a database of its
       # own under a label of its own. WooCommerce twice, from one input: the
       # two have the same order, customer and product ids, which only the
