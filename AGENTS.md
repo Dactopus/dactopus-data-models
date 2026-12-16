@@ -79,8 +79,9 @@ request](CONTRIBUTING.md#checks-before-a-pull-request).
 
 ## Model format
 
-- Ossie schema `0.3.0.dev0`, pinned. Expressions in `sql`; `dialects`
-  only for a vendor variant. No extension but `CLICKHOUSE.dedup`.
+- Ossie schema `0.3.0.dev0`, pinned. Expressions in `sql`;
+  `nonportable_dialects` only for a vendor variant. No extension but
+  `CLICKHOUSE.dedup`.
 - A metric reads one dataset and sits in its `metrics`; the model has
   none of its own. A dataset that needs another's column carries it.
 - Metric names: `<row>_count`, `<field>_amount` for a sum of
