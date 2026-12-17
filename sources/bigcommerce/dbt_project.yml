@@ -1,0 +1,58 @@
+name: dactopus_bigcommerce
+version: "0.14.0"
+profile: dactopus
+model-paths: ["models"]
+macro-paths: ["macros"]
+vars:
+  # The database holding the input tables (input.sql).
+  bigcommerce_input_database: bigcommerce_raw
+  # The label every row carries as source_id: 1 to 64 of a-z, 0-9 and _.
+  # Give each store its own, and the tables of several stores add up.
+  # A new label needs a --full-refresh.
+  bigcommerce_source_id: bigcommerce
+  # The store's time zone (Store setup > Store profile in the BigCommerce
+  # control panel, GET /v2/store timezone.name), for order and refund dates;
+  # BigCommerce's reports use it.
+  bigcommerce_timezone: UTC
+  # Each incremental run rereads the orders and refunds loaded (loaded_at)
+  # in this many days before the latest load it has seen: an insert that
+  # began before that load may commit after it.
+  bigcommerce_lookback_days: 3
+models:
+  dactopus_bigcommerce:
+    +materialized: incremental
+    # Every model's columns and their types are listed in schema.yml; a
+    # build stops on any other (tests/check_contracts.py).
+    +contract: {enforced: true}
+    +incremental_strategy: delete+insert
+    # A release that changes a model's columns stops an incremental run
+    # with an error rather than leave the old table: run it once with
+    # --full-refresh, as UPGRADING.md says.
+    +on_schema_change: fail
+    # An INSERT ... SELECT buffers the rows per insert thread, up to
+    # min_insert_block_size_bytes each, before it sorts and writes a part:
+    # with the defaults, 256 MB times the server's cores, while a full build
+    # holds its output and the models' own work on top. One insert thread
+    # and smaller blocks bound it, at the price of time (measured on the
+    # Shopify package, whose orders model has the same shape); an
+    # incremental run inserts few rows and is not affected. They go on the
+    # INSERT here: the contract wraps a model's SELECT in a subquery, whose
+    # own SETTINGS do not reach the insert.
+    +query_settings:
+      max_insert_threads: 1
+      min_insert_block_size_rows: 262144
+      min_insert_block_size_bytes: 67108864
+    # The settings guard (macros/settings.sql): an incremental run whose
+    # table was built with other values of guarded_vars stops before it
+    # reads or deletes a row, and a full refresh records the new ones. Each
+    # variable of vars above is in guarded_vars, with its default there
+    # too, or in free_vars, which any run may change: they name where the
+    # same rows are read from, or only widen the window a run rereads
+    # (tests/check_contracts.py).
+    +pre-hook: "{{ dactopus_check_settings() }}"
+    +post-hook: "{{ dactopus_save_settings() }}"
+    +meta:
+      guarded_vars:
+        bigcommerce_source_id: bigcommerce
+        bigcommerce_timezone: UTC
+      free_vars: [bigcommerce_input_database, bigcommerce_lookback_days]
