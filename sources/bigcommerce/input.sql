@@ -220,14 +220,15 @@ CREATE TABLE IF NOT EXISTS {db:Identifier}.products
 ENGINE = MergeTree
 ORDER BY (id, date_modified);
 
--- https://developer.bigcommerce.com/docs/rest-catalog/category-trees
--- GET /v3/catalog/trees/categories: every category of every tree, nested by
--- parent_id. The catalog is small: a loader reloads all of it each time, and
--- the package takes the latest load of each id. A deleted category is gone
--- from the API; the loader adds a version with deleted_at, as for products.
+-- https://developer.bigcommerce.com/docs/rest-catalog/categories
+-- GET /v3/catalog/categories: every category, nested by parent_id (the
+-- export recipe in README.md reads this one). The catalog is small: a
+-- loader reloads all of it each time, and the package takes the latest load
+-- of each id. A deleted category is gone from the API; the loader adds a
+-- version with deleted_at, as for products.
 CREATE TABLE IF NOT EXISTS {db:Identifier}.categories
 (
-    id UInt64,                                  -- category_id
+    id UInt64,                                  -- id
     parent_id UInt64,                           -- parent_id; 0 for a category at the top
     name String,                                -- name
     deleted_at Nullable(DateTime('UTC')),       -- when the loader found it deleted; NULL while it exists

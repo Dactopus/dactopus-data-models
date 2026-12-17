@@ -10,9 +10,12 @@ vars:
   # Give each store its own, and the tables of several stores add up.
   # A new label needs a --full-refresh.
   bigcommerce_source_id: bigcommerce
-  # The store's time zone (Store setup > Store profile in the BigCommerce
-  # control panel, GET /v2/store timezone.name), for order and refund dates;
-  # BigCommerce's reports use it.
+  # The zone the store's reports date by, for order and refund dates: the
+  # store's time zone (GET /v2/store timezone.name) when its dst_correction
+  # is true; when it is false the reports keep timezone.raw_offset (seconds,
+  # standard time) all year, so the fixed zone of it: UTC for 0, Etc/GMT-N
+  # for UTC+N (the sign of the Etc zones is inverted). The package's
+  # README (Your store) tells how the export works it out.
   bigcommerce_timezone: UTC
   # Each incremental run rereads the orders and refunds loaded (loaded_at)
   # in this many days before the latest load it has seen: an insert that

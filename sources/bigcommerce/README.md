@@ -67,9 +67,22 @@ the README's [Quick start](../../README.md#quick-start).
    Products and Information & settings (the last for the store's time
    zone). Keep the store hash (the part of the API path after `stores/`)
    and the access token. The export below sends GET requests only.
-2. **The store's time zone and currency.** `GET /v2/store` returns
-   `timezone.name` (such as `Europe/London`) and the store's currency.
-   Set the zone as `bigcommerce_timezone` ([Variables](#variables)).
+2. **The store's time zone and currency.** `GET /v2/store` returns the
+   store's currency and its `timezone`: `name`, `dst_correction` and
+   `raw_offset`, the offset from UTC in seconds in standard time
+   ([Store Information V2](https://docs.bigcommerce.com/openapi/management/store-information.v2.yaml)).
+   The reports date an order by that zone, and with `dst_correction` off
+   they keep `raw_offset` all year. Set `bigcommerce_timezone`
+   ([Variables](#variables)) to `name` where `dst_correction` is true,
+   otherwise to the fixed zone of the offset: `UTC` for 0, `Etc/GMT-N` for
+   UTC+N and `Etc/GMT+N` for UTC-N (the sign of the `Etc` zones is
+   inverted). The export in step 3 works it out and writes it to
+   `store.json`. On a sandbox store of `Europe/London` with the correction
+   off, an order of 23:30 UTC on July 15 is on July 15 in the Orders report
+   and one of 00:30 UTC on July 16 on July 16: `Europe/London` would put
+   the first on July 16. An offset that is not whole hours (+5:30) with
+   the correction off has no `Etc` zone: use `name` if that zone has no
+   summer time.
 3. **Export** the orders changed since a time and the catalog: save the
    script below as `export_bigcommerce.py` and run it with the store hash
    and the token, the first time from a date before the store's first
@@ -82,10 +95,15 @@ the README's [Quick start](../../README.md#quick-start).
    The script:
 
    - reads the orders the control panel lists, then the archived ones,
-     changed since the given time (`min_date_modified`), 250 at a time,
-     and for each order its products, shipping addresses, coupons and
-     refunds with their items (one request each, so a store with
-     thousands of orders needs minutes);
+     changed since the given time (`min_date_modified`), 250 at a time in
+     the order of their ids, each request starting after the last id read
+     (`min_id`): an order changed during a long export cannot shift a page
+     and be skipped. For each order it reads its products, shipping
+     addresses and coupons, page by page, and its refunds with their
+     items (a request each, so a store with thousands of orders needs
+     minutes);
+   - reads the store's time zone and writes the zone for
+     `bigcommerce_timezone` to `store.json` (step 2);
    - reads the catalog's products changed since, and every category and
      brand;
    - writes one JSON file per input table, with only the columns
@@ -152,6 +170,30 @@ the README's [Quick start](../../README.md#quick-start).
            page += 1
 
 
+   def v2_orders(archived):
+       """Every order changed since, by id, 250 at a time. The next request starts at the
+       last id plus 1 (min_id), not at the next page: a list sorted by date moves when an
+       order is changed during the export, and a page would skip one for good."""
+       first = 0
+       while True:
+           rows = get(f"v2/orders?min_date_modified={since}&is_deleted={archived}&sort=id:asc&min_id={first}&limit=250") or []
+           yield from rows
+           if len(rows) < 250:
+               return
+           first = rows[-1]["id"] + 1
+
+
+   def zone(timezone_of_store):
+       """The zone for bigcommerce_timezone. With the DST correction off the store's reports
+       keep raw_offset (seconds, standard time) all year, as a fixed Etc zone does."""
+       if timezone_of_store["dst_correction"]:
+           return timezone_of_store["name"]
+       hours, rest = divmod(timezone_of_store["raw_offset"], 3600)
+       if rest:
+           return timezone_of_store["name"]  # not whole hours: no Etc zone
+       return "UTC" if hours == 0 else f"Etc/GMT{-hours:+d}"
+
+
    def utc(text):
        """A time of the API, RFC 2822 (V2) or ISO 8601 (V3), as UTC text."""
        when = parsedate_to_datetime(text) if "," in text else datetime.fromisoformat(text)
@@ -166,7 +208,7 @@ the README's [Quick start](../../README.md#quick-start).
                              "refunds", "refund_items", "products", "categories", "brands"]}
 
    for archived in ("false", "true"):
-       for o in v2_pages(f"v2/orders?min_date_modified={since}&is_deleted={archived}&sort=date_modified:asc"):
+       for o in v2_orders(archived):
            oid, modified = o["id"], utc(o["date_modified"])
            billing = o["billing_address"]
            rate = o.get("store_default_to_transactional_exchange_rate")
@@ -184,7 +226,7 @@ the README's [Quick start](../../README.md#quick-start).
                "order_source": o["order_source"], "billing_email": billing.get("email"),
                "billing_country_iso2": billing.get("country_iso2"), "billing_state": billing.get("state"),
                "billing_city": billing.get("city")})
-           for p in get(f"v2/orders/{oid}/products") or []:
+           for p in v2_pages(f"v2/orders/{oid}/products"):
                tables["order_lines"].append({
                    "id": p["id"], "order_id": oid, "order_date_modified": modified,
                    "product_id": p["product_id"], "variant_id": p["variant_id"], "sku": p["sku"] or None,
@@ -192,11 +234,11 @@ the README's [Quick start](../../README.md#quick-start).
                    "total_inc_tax": money(p["total_inc_tax"]), "total_tax": money(p["total_tax"]),
                    "applied_discount_total": str(sum((Decimal(str(d["amount"])) for d in p["applied_discounts"]), Decimal(0))),
                    "quantity_refunded": p["quantity_refunded"]})
-           for a in get(f"v2/orders/{oid}/shipping_addresses") or []:
+           for a in v2_pages(f"v2/orders/{oid}/shipping_addresses"):
                tables["order_shipping_addresses"].append({
                    "id": a["id"], "order_id": oid, "order_date_modified": modified,
                    "country_iso2": a["country_iso2"], "state": a["state"], "city": a["city"], "zip": a["zip"]})
-           for c in get(f"v2/orders/{oid}/coupons") or []:
+           for c in v2_pages(f"v2/orders/{oid}/coupons"):
                tables["order_coupons"].append({"id": c["id"], "order_id": oid, "order_date_modified": modified,
                                                "code": c["code"]})
            for r in (get(f"v3/orders/{oid}/payment_actions/refunds") or {"data": []})["data"]:
@@ -235,6 +277,11 @@ the README's [Quick start](../../README.md#quick-start).
 
    out.mkdir(parents=True, exist_ok=True)
    state_file.write_text(json.dumps(ids))
+   store_zone = get("v2/store")["timezone"]
+   (out / "store.json").write_text(json.dumps({"timezone": zone(store_zone), "name": store_zone["name"],
+                                               "raw_offset": store_zone["raw_offset"],
+                                               "dst_correction": store_zone["dst_correction"]}))
+   print("timezone", zone(store_zone))
    for name, rows in tables.items():
        (out / f"{name}.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
        print(name, len(rows))
@@ -276,7 +323,7 @@ the README's [Quick start](../../README.md#quick-start).
 | --- | --- | --- | --- |
 | `bigcommerce_input_database` | `bigcommerce_raw` | the database of the input tables | no |
 | `bigcommerce_source_id` | `bigcommerce` | the store's label in every row (`source_id`, [labels](../../docs/deployment.md#labels)) | yes |
-| `bigcommerce_timezone` | `UTC` | the store's time zone (`timezone.name` of `GET /v2/store`), for order and refund dates; the store's reports use the zone it had when the order was placed | yes |
+| `bigcommerce_timezone` | `UTC` | the zone the store's reports date by, for order and refund dates: `timezone.name` of `GET /v2/store` where `dst_correction` is true, else the fixed zone of `raw_offset` ([Your store](#your-store)); the reports use the zone it had when the order was placed | yes |
 | `bigcommerce_lookback_days` | `3` | the days an incremental run rereads before the latest data it has seen | no |
 
 ## Changing a setting
@@ -310,7 +357,10 @@ deleted from them.
   returned amount is that share of the line.
 - **Refunds.** Only the V3 order refunds, dated by their `created` time,
   in UTC. A refund's amount is `total_amount`; the lines never give an
-  amount.
+  amount. A refund is converted to the store's currency as the sum of the
+  order's refunds up to it less the sum before it, each converted and
+  rounded to eight decimals, so the refunds of an order refunded in full
+  add up to its total and not a hundred millionth over.
 - **Currency.** Amounts of an order paid in a second currency are
   divided by `store_default_to_transactional_exchange_rate`, so every
   amount is in the store's currency, `store_default_currency_code`. A
@@ -373,12 +423,18 @@ Other numbers differ, as the model's descriptions say:
   an order partially refunded counts in full, in the revenue and in a
   customer's total spent. `orders.net_total`, `customers.net_total` and
   `sales_events.net_revenue` subtract it.
+- **Refunds of orders refunded in full.** A refund carries the flag of its
+  order, and an order refunded in full (Refunded) is not in the reports,
+  so `refunds.refunds_total` and `orders.refunded_amount` leave its refunds
+  out: they are not all the money paid back. `orders.refunded_total` has
+  them.
 - **Average order value.** The Orders report's average is its revenue per
   order. `orders.average_order_value` is goods after discounts, without
   shipping and tax, over the orders: use `orders.revenue` over
   `orders.order_count` for the report's number.
 - **Report day.** The reports date an order by the store's time zone at
-  the time of the order and do not move it when the zone changes; the
+  the time of the order (the fixed `raw_offset` where `dst_correction` is
+  off, [Your store](#your-store)) and do not move it when the zone changes; the
   package uses the one zone of `bigcommerce_timezone`.
 - **Customers' total spent.** The Customers report's total spent counts
   a customer's orders whole, before refunds and over all time, so it can
