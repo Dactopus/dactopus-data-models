@@ -149,8 +149,11 @@ LEFT JOIN
     -- time zone: days since the customer's previous order, and calendar
     -- months since their first, -1 on the first itself (as Shopify's
     -- months_since_first_purchase). A few columns of every order a full
-    -- build numbers. The filter comes after the latest version is picked
-    -- and keeps a customer's orders whole.
+    -- build numbers; an incremental run reads them of every order too, as a
+    -- stream by id (macros/bigcommerce.sql), and numbers those of the
+    -- customers it renumbers. The filter comes after the latest version is
+    -- picked, so an order moved to another customer is its latest customer's
+    -- and not its old one's, and it keeps a customer's orders whole.
     SELECT
         id,
         CAST(row_number() OVER w AS Nullable(UInt64)) AS customer_order_number,
@@ -159,8 +162,9 @@ LEFT JOIN
             AS days_since_previous_order,
         if(customer_order_number > 1, dateDiff('month', first_value(day) OVER w, day),
            if(customer_order_number = 1, -1, NULL)) AS months_since_first_order
-    FROM {{ bigcommerce_latest('orders', 'id', select='id, customer_id, date_created, date_modified, status_id, is_deleted', where=numbered) }}
+    FROM {{ bigcommerce_latest('orders', 'id', select='id, customer_id, date_created, date_modified, status_id, is_deleted') }}
     WHERE {{ bigcommerce_is_order() }} AND {{ bigcommerce_in_sales_reports('status_id') }} AND customer_id != 0
+      AND ({{ numbered }})
     WINDOW w AS (PARTITION BY customer_id ORDER BY date_created, id ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW)
 ) AS n ON n.id = o.id
 LEFT JOIN
