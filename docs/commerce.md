@@ -24,7 +24,8 @@ is on the dataset whose rows it counts, and a question names it as
   customer's first and last order date, cohort month and number of
   orders. A customer is one the store's report of new and returning
   customers counts: at Shopify the store's customer record, at
-  WooCommerce an account or a guest by billing email.
+  WooCommerce an account or a guest by billing email, at BigCommerce an
+  account (a guest has none).
 - order lines (`order_lines`): `items_sold`, `items_net`, `line_revenue`,
   `items_returned`, `line_returned_amount`, `line_net_revenue`. They
   break down by product, variant, SKU and title, by the order fields
@@ -62,8 +63,8 @@ is on the dataset whose rows it counts, and a question names it as
   its subcategories, and `product_brands.product_count` by brand.
 
 A category is the product type at Shopify and a product category at
-WooCommerce, where categories nest; a brand is the vendor at Shopify and
-a product brand at WooCommerce. Both are the product's current ones: a
+WooCommerce and BigCommerce, where categories nest; a brand is the
+vendor at Shopify and a product brand at WooCommerce and BigCommerce. Both are the product's current ones: a
 product moved to another category takes its past sales with it, as in
 the stores' reports. A line counts in every category and brand of its
 product, so they overlap and never add up to a total. The category
@@ -80,7 +81,9 @@ categories, brands, refunds, sales events) count only the orders the
 store's sales reports count (`orders.in_sales_reports`), but
 `orders.all_orders` and `orders.all_orders_total`. Shopify's reports
 count every order; WooCommerce's, by default, paid orders that are not
-cancelled or failed. Customers follow the store's report of new and
+cancelled or failed; BigCommerce's, the orders in the statuses its Orders
+report counts (Shipped, Awaiting Fulfillment, Partially Refunded and a
+few more), by the current status. Customers follow the store's report of new and
 returning customers, which at WooCommerce counts an order on hold that is
 not paid yet: the metrics of `customers` count it, the sales metrics do
 not, and the dataset's description says so.
@@ -98,16 +101,18 @@ when the model is served in that zone ([deployment.md](deployment.md)).
 
 Over the tables of several stores (a union), every dataset has the
 field `source_id`, the store's label, and `orders.platform` says whether
-a store is `shopify` or `woocommerce`. An order, customer or product id
+a store is `shopify`, `woocommerce` or `bigcommerce`. An order, customer or product id
 is unique within its store only, so a question groups or filters by one
 together with `source_id`. Counts add up across stores; amounts are in each
 store's currency (`orders.currency`) and the model converts none, so the
 instructions have an agent give each currency apart and never add up,
 rank or compare amounts in two. A customer of two stores counts in each.
 
-The Shopify and WooCommerce packages build the tables the model reads;
+The Shopify, WooCommerce and BigCommerce packages build the tables the
+model reads;
 where their numbers differ from the stores' own reports, and why:
 [Known differences from Shopify's reports](../sources/shopify/README.md#known-differences-from-shopifys-reports)
-and [Known differences from WooCommerce Analytics](../sources/woocommerce/README.md#known-differences-from-woocommerce-analytics).
+[Known differences from WooCommerce Analytics](../sources/woocommerce/README.md#known-differences-from-woocommerce-analytics)
+and [Known differences from BigCommerce Analytics](../sources/bigcommerce/README.md#known-differences-from-bigcommerce-analytics).
 Time zones, several stores and installing the packages:
 [deployment.md](deployment.md).
