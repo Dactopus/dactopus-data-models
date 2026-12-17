@@ -14,17 +14,17 @@ format, with IoT devices as a reference domain. Two kinds of content:
   brands, from the store; devices and their readings, the reference domain `iot`. They
   have the same shape whatever the data came from.
 - **Source packages**: each maps one source onto those entities. GA4,
-  Shopify, WooCommerce and Sensor.Community are available.
+  Shopify, WooCommerce, BigCommerce and Sensor.Community are available.
 
-A store on Shopify and a WooCommerce store on its own MySQL look the
-same once mapped, and one query works on both; unions add up several
+A store on Shopify, a BigCommerce store and a WooCommerce store on its own
+MySQL look the same once mapped, and one query works on both; unions add up several
 stores, properties or networks
 ([deployment](docs/deployment.md#several-stores-properties-or-networks)).
 BI tools read the tables, AI agents the model through
 [dactopus-ossie-clickhouse](https://github.com/Dactopus/dactopus-ossie-clickhouse).
 Plans: [ROADMAP.md](ROADMAP.md).
 
-<a href="https://dactopus.github.io/dactopus-data-models/"><img src="docs/architecture.svg" width="680" alt="How the packages work: the GA4 export, Shopify's orders, a WooCommerce store's order tables and Sensor.Community's readings are loaded into input tables in your ClickHouse; the dbt packages build the canonical tables, and unions add up those of several stores; BI tools read them directly and AI agents through dactopus-ossie-clickhouse and the Ossie models."></a>
+<a href="https://dactopus.github.io/dactopus-data-models/"><img src="docs/architecture.svg" width="680" alt="How the packages work: the GA4 export, Shopify's orders, a WooCommerce store's order tables, BigCommerce's orders and Sensor.Community's readings are loaded into input tables in your ClickHouse; the dbt packages build the canonical tables, and unions add up those of several stores; BI tools read them directly and AI agents through dactopus-ossie-clickhouse and the Ossie models."></a>
 
 The [interactive version](https://dactopus.github.io/dactopus-data-models/)
 explains each part and follows one purchase from GA4 to an agent's
@@ -37,9 +37,10 @@ answer.
 | GA4 (BigQuery export) | `events`, `sessions`, `purchases` | [sources/ga4](sources/ga4/README.md) |
 | Shopify (GraphQL Admin API) | `orders`, `order_lines`, `refunds`, `sales_events`, `customers`, `products`, `line_categories`, `line_brands`, `order_discount_codes`, `product_categories`, `product_brands` | [sources/shopify](sources/shopify/README.md) |
 | WooCommerce (the store's MySQL tables through CDC) | the same as Shopify | [sources/woocommerce](sources/woocommerce/README.md) |
+| BigCommerce (REST Management API) | the same as Shopify | [sources/bigcommerce](sources/bigcommerce/README.md) |
 | Sensor.Community (the archive's files and the API's snapshots) | `devices`, `readings`; the reference domain | [sources/sensor_community](sources/sensor_community/README.md) |
 
-Where the two order sources differ, such as which orders the store's
+Where the order sources differ, such as which orders the store's
 reports count, the entities' descriptions say how. `iot` is a reference
 domain drawn from one public dataset, the
 [Sensor.Community](https://sensor.community/) air quality network; a
@@ -126,6 +127,8 @@ The same walk for each source, and for a store, your own:
 [Shopify](sources/shopify/README.md) (then your store through the
 GraphQL Admin API), [WooCommerce](sources/woocommerce/README.md)
 (eighteen hand-written orders, then your store mirrored by PeerDB),
+[BigCommerce](sources/bigcommerce/README.md) (twenty-four hand-written
+orders, then your store through the REST Management API),
 [Sensor.Community](sources/sensor_community/README.md) (one country's
 sensors).
 
@@ -136,6 +139,7 @@ sensors).
 - Where a package's numbers differ from the source's reports: the
   package README ([Shopify](sources/shopify/README.md#known-differences-from-shopifys-reports),
   [WooCommerce](sources/woocommerce/README.md#known-differences-from-woocommerce-analytics),
+  [BigCommerce](sources/bigcommerce/README.md#known-differences-from-bigcommerce-analytics),
   [GA4](sources/ga4/README.md#known-differences-from-the-ga4-interface)).
 - [Use in your dbt project](docs/deployment.md#use-in-your-dbt-project):
   `packages.yml`, input databases, labels, time zones, serving, unions.
