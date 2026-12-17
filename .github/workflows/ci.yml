@@ -37,6 +37,7 @@ jobs:
       ga4: ${{ steps.reach.outputs.ga4 }}
       shopify: ${{ steps.reach.outputs.shopify }}
       woocommerce: ${{ steps.reach.outputs.woocommerce }}
+      bigcommerce: ${{ steps.reach.outputs.bigcommerce }}
       sensor_community: ${{ steps.reach.outputs.sensor_community }}
       unions: ${{ steps.reach.outputs.unions }}
       changelog: ${{ steps.reach.outputs.changelog }}
@@ -101,6 +102,17 @@ jobs:
               - '!sources/woocommerce/README.md'
               - entities/commerce.yaml
               - tests/woocommerce/**
+              - tests/commerce/**
+              - tests/ask_model.py
+              - tests/canon.py
+              - tests/export_canon.py
+              - tests/run_canon.py
+            bigcommerce:
+              - *common
+              - sources/bigcommerce/**
+              - '!sources/bigcommerce/README.md'
+              - entities/commerce.yaml
+              - tests/bigcommerce/**
               - tests/commerce/**
               - tests/ask_model.py
               - tests/canon.py
@@ -858,6 +870,237 @@ jobs:
               --change woocommerce_order_statuses='{"shipped":"completed"}' --change woocommerce_price_decimals=3 \
               --change woocommerce_order_number_meta_key='"_order_number"' --stop-only woocommerce_currency='"EUR"' \
               -- $DBT_BUILD
+  bigcommerce:
+    runs-on: ubuntu-24.04
+    needs: changes
+    if: needs.changes.outputs.bigcommerce == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        dbt:
+          - {name: v2, from: "dbt-oss", with: ""}
+          - {name: v1, from: "dbt-core~=1.11.0", with: "dbt-clickhouse"}
+    name: BigCommerce package (dbt ${{ matrix.dbt.name }})
+    services:
+      clickhouse:
+        image: clickhouse/clickhouse-server:26.8
+        ports: ["8123:8123"]
+        env:
+          CLICKHOUSE_SKIP_USER_SETUP: 1  # passwordless default user over the network
+          # A server time zone other than UTC: nothing may assume UTC.
+          TZ: Asia/Makassar
+        options: >-
+          --health-cmd "wget -qO- http://localhost:8123/ping || exit 1"
+          --health-interval 5s --health-timeout 3s --health-retries 20
+    env:
+      # Databases other than the defaults (bigcommerce_raw, dactopus):
+      # nothing may assume a database name. The input database is
+      # bigcommerce_input. The fixture's numbers are in the store's time
+      # zone, Sydney. No lookback: a run rereads only what was loaded since
+      # the last one, so the late loads below come in through the keys that
+      # pick them up.
+      CLICKHOUSE_DATABASE: analytics
+      DBT_BUILD: >-
+        uvx --from ${{ matrix.dbt.from }} ${{ matrix.dbt.with && format('--with {0}', matrix.dbt.with) || '' }}
+        dbt build --project-dir sources/bigcommerce --profiles-dir tests
+        --vars {"bigcommerce_input_database":"bigcommerce_input","bigcommerce_timezone":"Australia/Sydney","bigcommerce_lookback_days":0,"bigcommerce_source_id":"store_au"}
+      OSSIE_CLICKHOUSE_URL: http://127.0.0.1:8123/analytics
+      # The model is served in the zone the package was built in
+      # (docs/deployment.md); the checks and validate run in it.
+      OSSIE_CLICKHOUSE_TIME_ZONE: Australia/Sydney
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+        with:
+          cache-dependency-glob: .github/workflows/ci.yml
+      - name: Install dactopus-ossie-clickhouse
+        run: uv tool install "dactopus-ossie-clickhouse==0.20.0"
+      # Hand-written rows (tests/bigcommerce/fixture.sql) and the model's
+      # answers over them, checked against numbers derived by hand; the
+      # first build runs on an empty input. The fixture goes into a
+      # database of its own and reaches the input in loads, each followed by
+      # an incremental run: all but a few rows, then rows that only a
+      # trigger brings back in. 1002, a customer's second order, comes with
+      # its refund 5002 and renumbers nothing but itself; the refund 5003,
+      # alone, changes 1004, which no other table of it touches; the
+      # archived version of 1009 comes after 1009 is built and takes it out
+      # of every table; the later versions of 1006, cancelled, come after
+      # the first of them is built and change nothing: it stays paid and has
+      # no sales events; the two loads of 1008's last version come one after
+      # the other, the later winning, and its old copy, delivered late,
+      # loses; the catalog's later versions come last. After the late loads the incremental build
+      # must match a full refresh of the same input row for row.
+      - name: Build (models, tests), check numbers, incremental and full refresh
+        run: |
+          q() { curl -sf http://127.0.0.1:8123/ --data-binary "$1"; }
+          load() { python3 -c "
+          import pathlib, sys, urllib.request
+          for s in pathlib.Path(sys.argv[1]).read_text().split(';\n'):
+              if s.strip():
+                  urllib.request.urlopen('http://127.0.0.1:8123/?param_db=' + sys.argv[2], s.encode())" "$1" "$2"; }
+          # early <table> <rows held back>; late <table> <rows>, loaded now
+          early() { q "INSERT INTO bigcommerce_input.$1 SELECT * FROM bigcommerce_fixture.$1 WHERE NOT ($2)"; }
+          late() { q "INSERT INTO bigcommerce_input.$1 SELECT * REPLACE (now64(6) AS loaded_at) FROM bigcommerce_fixture.$1 WHERE $2"; }
+          # tables <database>: a checksum of each table
+          tables() { for t in orders order_lines refunds sales_events products product_categories_all product_brands_all \
+                  product_categories product_brands line_categories line_brands order_discount_codes customers; do
+              q "SELECT '$t', count(), groupBitXor(cityHash64(toString(tuple(*)))) FROM $1.$t FORMAT TSV"; done; }
+          same() {
+              CLICKHOUSE_DATABASE=analytics_full $DBT_BUILD --full-refresh
+              tables analytics > incremental.tsv
+              tables analytics_full > full.tsv
+              cat full.tsv
+              diff incremental.tsv full.tsv; }
+          # count <query> <expected>
+          count() { test "$(q "$1")" = "$2" || { echo "$1: $(q "$1"), expected $2"; exit 1; }; }
+          load sources/bigcommerce/input.sql bigcommerce_input
+          load sources/bigcommerce/input.sql bigcommerce_fixture
+          load tests/bigcommerce/fixture.sql bigcommerce_fixture
+          $DBT_BUILD
+          early orders "id = 1002 OR id = 1009 AND is_deleted OR id = 1006 AND date_modified > '2026-07-09 03:00:00' OR id = 1008 AND date_modified = '2026-07-20 01:00:00'"
+          early order_lines "order_id = 1002 OR order_id = 1009 AND order_date_modified > '2026-07-23 01:00:00' OR order_id = 1006 AND order_date_modified > '2026-07-09 03:00:00' OR order_id = 1008 AND order_date_modified = '2026-07-20 01:00:00'"
+          early order_shipping_addresses "order_id = 1002 OR order_id = 1006 OR order_id = 1008 AND order_date_modified = '2026-07-20 01:00:00'"
+          early order_coupons "false"
+          early refunds "id IN (5002, 5003)"
+          early refund_items "refund_id = 5002"
+          early products "id = 102 AND date_modified > '2026-06-01 00:00:00' OR id = 104 AND deleted_at IS NOT NULL"
+          early categories "false"
+          early brands "false"
+          $DBT_BUILD                 # incremental into empty tables
+          count "SELECT count() FROM analytics.orders WHERE order_id = 1009" 1
+          late orders "id = 1002"
+          late order_lines "order_id = 1002"
+          late order_shipping_addresses "order_id = 1002"
+          late refunds "id = 5002"
+          late refund_items "refund_id = 5002"
+          $DBT_BUILD                 # a customer's second order, with its refund
+          late refunds "id = 5003"
+          $DBT_BUILD                 # a refund alone, of an order loaded before
+          same
+          late orders "id = 1009 AND is_deleted"
+          late order_lines "order_id = 1009 AND order_date_modified > '2026-07-23 01:00:00'"
+          $DBT_BUILD                 # an order archived
+          count "SELECT count() FROM analytics.orders WHERE order_id = 1009" 0
+          count "SELECT count() FROM analytics.order_lines WHERE order_id = 1009" 0
+          count "SELECT count() FROM analytics.sales_events WHERE order_id = 1009" 0
+          count "SELECT financial_status || ' ' || toString(is_cancelled) FROM analytics.orders WHERE order_id = 1006" "paid true"
+          count "SELECT count() FROM analytics.sales_events WHERE order_id = 1006" 0
+          late orders "id = 1006 AND date_modified > '2026-07-09 03:00:00'"
+          late order_lines "order_id = 1006 AND order_date_modified > '2026-07-09 03:00:00'"
+          $DBT_BUILD                 # edits of a cancelled order
+          count "SELECT financial_status || ' ' || toString(is_cancelled) FROM analytics.orders WHERE order_id = 1006" "paid true"
+          count "SELECT count() FROM analytics.sales_events WHERE order_id = 1006" 0
+          late orders "id = 1008 AND date_modified = '2026-07-20 01:00:00' AND total_inc_tax = 30"
+          late order_lines "order_id = 1008 AND order_date_modified = '2026-07-20 01:00:00' AND quantity = 4"
+          late order_shipping_addresses "order_id = 1008 AND order_date_modified = '2026-07-20 01:00:00'"
+          $DBT_BUILD                 # 1008's last version
+          late orders "id = 1008 AND date_modified = '2026-07-20 01:00:00' AND total_inc_tax = 35"
+          late order_lines "order_id = 1008 AND order_date_modified = '2026-07-20 01:00:00' AND quantity = 5"
+          $DBT_BUILD                 # the same version loaded again, the later load wins
+          count "SELECT toString(total) FROM analytics.orders WHERE order_id = 1008" 35
+          late orders "id = 1008 AND date_modified = '2026-07-19 01:00:00' AND total_inc_tax = 99"
+          late order_lines "order_id = 1008 AND order_date_modified = '2026-07-19 01:00:00' AND quantity = 9"
+          $DBT_BUILD                 # an old copy delivered late
+          count "SELECT toString(total) FROM analytics.orders WHERE order_id = 1008" 35
+          late products "id = 102 AND date_modified > '2026-06-01 00:00:00' OR id = 104 AND deleted_at IS NOT NULL"
+          $DBT_BUILD                 # the catalog's later versions
+          same
+          uv run tests/bigcommerce/check_numbers.py
+          $DBT_BUILD                 # incremental over unchanged input
+          uv run tests/bigcommerce/check_numbers.py
+          same
+          OSSIE_CLICKHOUSE_URL=http://127.0.0.1:8123/analytics_full uv run tests/bigcommerce/check_numbers.py
+      # The retention windows close by the last load of orders
+      # (customers.sql), which the late loads above set to now. Over the
+      # fixture and the windows' first orders a year back
+      # (tests/bigcommerce/windows.sql), loaded at once, the last load is
+      # theirs and the windows' numbers hold.
+      - name: Check retention windows
+        run: |
+          load() { python3 -c "
+          import pathlib, sys, urllib.request
+          for s in pathlib.Path(sys.argv[1]).read_text().split(';\n'):
+              if s.strip():
+                  urllib.request.urlopen('http://127.0.0.1:8123/?param_db=' + sys.argv[2], s.encode())" "$1" "$2"; }
+          load sources/bigcommerce/input.sql bigcommerce_windows
+          load tests/bigcommerce/fixture.sql bigcommerce_windows
+          load tests/bigcommerce/windows.sql bigcommerce_windows
+          CLICKHOUSE_DATABASE=analytics_windows ${DBT_BUILD/'"bigcommerce_input"'/'"bigcommerce_windows"'}
+          OSSIE_CLICKHOUSE_URL=http://127.0.0.1:8123/analytics_windows uv run tests/bigcommerce/check_numbers.py --windows
+      # The canonical tables: the columns the model reads, as the package
+      # builds them over the fixture loaded at once, the database
+      # bigcommerce_fixture the late loads above read from (the windows'
+      # columns depend on the last load, which the late loads above set to
+      # now, so the files cannot come from that build) and over the fixture
+      # with windows.sql. They must be the files in the repository
+      # (tests/bigcommerce/canon, canon_windows, tests/commerce/tables.sql):
+      # a change that moves a canonical row changes them in the same pull
+      # request. The model is then asked its questions over the files
+      # alone, loaded into new databases with no dbt: tests/run_canon.py.
+      - name: Check the canonical tables
+        run: |
+          CLICKHOUSE_DATABASE=analytics_canon ${DBT_BUILD/'"bigcommerce_input"'/'"bigcommerce_fixture"'}
+          CLICKHOUSE_DATABASE=analytics_canon uv run tests/export_canon.py bigcommerce --check
+          CLICKHOUSE_DATABASE=analytics_windows uv run tests/export_canon.py bigcommerce --windows --check
+          uv run tests/run_canon.py bigcommerce --engine clickhouse --database analytics_canon_files
+          uv run tests/run_canon.py bigcommerce --windows --engine clickhouse --database analytics_canon_files_windows
+      # deployment.yml names what a deployment sets and reads; the check
+      # holds it to the package and the built tables, and counts the rows
+      # whose date is not the day of their time in the build's zone: none
+      # after builds in one zone. A run in another zone without
+      # --full-refresh stops (macros/settings.sql) and leaves the
+      # tables as Sydney built them, so the check, which the run did not
+      # change, finds 1012, at 14:00 UTC on June 30, on Sydney's July 1
+      # and fails on orders, not for another reason. A full refresh in UTC
+      # builds them whole, and the check passes.
+      - name: Check deployment.yml, in one zone and in two
+        run: |
+          q() { curl -sf http://127.0.0.1:8123/ --data-binary "$1"; }
+          uv run tests/check_deployment.py sources/bigcommerce --time-zone Australia/Sydney
+          CLICKHOUSE_DATABASE=analytics_full uv run tests/check_deployment.py sources/bigcommerce --time-zone Australia/Sydney
+          q "CREATE DATABASE bigcommerce_zones"
+          for t in orders order_lines order_shipping_addresses order_coupons refunds refund_items products categories brands; do
+              q "CREATE TABLE bigcommerce_zones.$t AS bigcommerce_fixture.$t"
+              q "INSERT INTO bigcommerce_zones.$t SELECT * FROM bigcommerce_fixture.$t"
+          done
+          ZONES=${DBT_BUILD/'"bigcommerce_input"'/'"bigcommerce_zones"'}
+          CLICKHOUSE_DATABASE=analytics_zones $ZONES --full-refresh
+          if CLICKHOUSE_DATABASE=analytics_zones ${ZONES/Australia\/Sydney/UTC} > zones.txt 2>&1; then cat zones.txt; exit 1; fi
+          grep -q 'bigcommerce_timezone was "Australia/Sydney", is "UTC"' zones.txt
+          if CLICKHOUSE_DATABASE=analytics_zones uv run tests/check_deployment.py sources/bigcommerce --time-zone UTC > zones.txt; then cat zones.txt; exit 1; fi
+          cat zones.txt
+          grep -q '^FAIL orders was not built in UTC' zones.txt
+          CLICKHOUSE_DATABASE=analytics_zones ${ZONES/Australia\/Sydney/UTC} --full-refresh
+          CLICKHOUSE_DATABASE=analytics_zones uv run tests/check_deployment.py sources/bigcommerce --time-zone UTC
+      - name: Check column contracts and the built tables
+        run: uv run tests/check_contracts.py --built sources/bigcommerce
+      - name: Validate the Ossie model against the built tables
+        run: dactopus-ossie-clickhouse validate entities/commerce.yaml --url "$OSSIE_CLICKHOUSE_URL"
+      # The late rows above were loaded now. dbt v2 needs the package's own
+      # freshness macros (macros/freshness.sql) to get this far. The age dbt
+      # reports must match ClickHouse's own (tests/check_freshness.py).
+      - name: Source freshness
+        run: |
+          ${DBT_BUILD/dbt build/dbt source freshness}
+          python3 tests/check_freshness.py sources/bigcommerce "SELECT max(loaded_at) FROM bigcommerce_input.orders"
+      # Every row carries the label the build was given
+      # (bigcommerce_source_id). CI's builds give one other than the
+      # package's default, and the one-label tests hold every table to it. A
+      # label the package does not accept stops the build; a new label over
+      # the incremental tables stops the run (the next step).
+      - name: Label of the store
+        run: |
+          if ${DBT_BUILD/store_au/Store-au} > label.txt 2>&1; then cat label.txt; exit 1; fi
+          grep -q 'bigcommerce_source_id must be 1 to 64 characters' label.txt
+      # The settings guard (macros/settings.sql): the variables the built
+      # rows depend on (meta.guarded_vars) are recorded in the comment of
+      # each incremental table. A run that changes one stops before it
+      # reads or deletes a row and names it; a full refresh records the new
+      # values (tests/check_settings.py).
+      - name: Settings the built rows depend on
+        run: |
+          CLICKHOUSE_DATABASE=analytics_settings uv run tests/check_settings.py sources/bigcommerce \
+              --change bigcommerce_timezone='"UTC"' --change bigcommerce_source_id='"store_la"' -- $DBT_BUILD
   sensor_community:
     runs-on: ubuntu-24.04
     needs: changes
@@ -1065,8 +1308,8 @@ jobs:
       # label keeps apart; the second keeps its accounts in euros, in
       # Berlin's time zone, so the union holds two currencies and two
       # zones: its input is the fixture with each order's USD read as EUR.
-      # Shopify beside them: the commerce union adds up the tables of two
-      # packages.
+      # Shopify and BigCommerce beside them: the commerce union adds up the
+      # tables of three packages.
       - name: Build the instances
         run: |
           load() { python3 -c "
@@ -1078,6 +1321,8 @@ jobs:
           load tests/shopify/fixture.sql shopify_input
           load sources/woocommerce/input.sql woocommerce_input
           load tests/woocommerce/fixture.sql woocommerce_input
+          load sources/bigcommerce/input.sql bigcommerce_input
+          load tests/bigcommerce/fixture.sql bigcommerce_input
           q() { curl -sf http://127.0.0.1:8123/ --data-binary "$1"; }
           q "CREATE DATABASE analytics_woo_b_input"
           for t in $(q "SELECT name FROM system.tables WHERE database = 'woocommerce_input'"); do
@@ -1094,6 +1339,7 @@ jobs:
           build analytics_shop shopify '{"shopify_input_database":"shopify_input","shopify_timezone":"America/New_York","shopify_source_id":"shop"}'
           build analytics_woo_a woocommerce '{"woocommerce_input_database":"woocommerce_input","woocommerce_timezone":"America/New_York","woocommerce_currency":"USD","woocommerce_source_id":"woo_a"}'
           build analytics_woo_b woocommerce '{"woocommerce_input_database":"analytics_woo_b_input","woocommerce_timezone":"Europe/Berlin","woocommerce_currency":"EUR","woocommerce_source_id":"woo_b"}'
+          build analytics_bc bigcommerce '{"bigcommerce_input_database":"bigcommerce_input","bigcommerce_timezone":"Australia/Sydney","bigcommerce_source_id":"bc"}'
           build analytics_ga4_a ga4 '{"ga4_input_database":"ga4_input","ga4_source_id":"property_a"}'
           build analytics_ga4_b ga4 '{"ga4_input_database":"ga4_input","ga4_source_id":"property_b"}'
           build analytics_iot_a sensor_community '{"sensor_community_input_database":"sensor_community_input","sensor_community_source_id":"network_a"}'
@@ -1110,7 +1356,7 @@ jobs:
               CLICKHOUSE_DATABASE=$1 $DBT build --project-dir unions/$2 --profiles-dir tests --vars "$3"
               CLICKHOUSE_DATABASE=$1 uv run tests/check_contracts.py --built unions/$2
               uv run tests/check_deployment.py unions/$2; }
-          union analytics_commerce commerce '{"commerce_union_databases":["analytics_shop","analytics_woo_a","analytics_woo_b"]}'
+          union analytics_commerce commerce '{"commerce_union_databases":["analytics_shop","analytics_woo_a","analytics_woo_b","analytics_bc"]}'
           union analytics_web web_analytics '{"web_analytics_union_databases":["analytics_ga4_a","analytics_ga4_b"]}'
           union analytics_iot iot '{"iot_union_databases":["analytics_iot_a","analytics_iot_b"]}'
           dactopus-ossie-clickhouse validate entities/commerce.yaml --url http://127.0.0.1:8123/analytics_commerce
@@ -1118,7 +1364,7 @@ jobs:
           dactopus-ossie-clickhouse validate entities/iot.yaml --url http://127.0.0.1:8123/analytics_iot
           OSSIE_CLICKHOUSE_TIME_ZONE=America/New_York uv run tests/check_union.py entities/commerce.yaml \
               http://127.0.0.1:8123/analytics_commerce http://127.0.0.1:8123/analytics_shop \
-              http://127.0.0.1:8123/analytics_woo_a http://127.0.0.1:8123/analytics_woo_b
+              http://127.0.0.1:8123/analytics_woo_a http://127.0.0.1:8123/analytics_woo_b http://127.0.0.1:8123/analytics_bc
           uv run tests/check_union.py entities/web_analytics.yaml http://127.0.0.1:8123/analytics_web \
               http://127.0.0.1:8123/analytics_ga4_a http://127.0.0.1:8123/analytics_ga4_b
           uv run tests/check_union.py entities/iot.yaml http://127.0.0.1:8123/analytics_iot \
@@ -1188,7 +1434,7 @@ jobs:
   # hold the pull request for ever.
   ci:
     runs-on: ubuntu-24.04
-    needs: [changes, validate, changelog, ga4, shopify, woocommerce, sensor_community, unions]
+    needs: [changes, validate, changelog, ga4, shopify, woocommerce, bigcommerce, sensor_community, unions]
     if: always()
     name: CI passed
     steps:
