@@ -554,7 +554,9 @@ datasets:
           refunds, over the orders the store's reports count: at Shopify
           cancelled and unpaid ones included, at WooCommerce by default and at
           BigCommerce neither. This is how both Shopify and WooCommerce Analytics define
-          it, so it matches the store's dashboard. It is not orders.revenue
+          it, so it matches the store's dashboard there; BigCommerce's report
+          divides orders.revenue by orders.order_count, so this does not
+          match it. It is not orders.revenue
           over orders.order_count, which would add shipping and tax. Filter by
           orders.is_cancelled = false to leave cancelled orders out. Filtered
           by a category (line_categories), it is the average of the orders with
@@ -1510,8 +1512,9 @@ datasets:
         expression: {sql: discount_code}
         description: >
           The discount code as the store recorded it on the order: a
-          discount code at Shopify, a coupon code at WooCommerce, which
-          keeps coupon codes in lower case, and at BigCommerce. A discount staff typed into a
+          discount code at Shopify, a coupon code at WooCommerce and at
+          BigCommerce. WooCommerce keeps codes in lower case, BigCommerce as
+          typed. A discount staff typed into a
           Shopify order by hand is there under its title, such as "Custom
           discount". A code is the store's own text, and the same code in
           two stores is two codes.
@@ -1620,7 +1623,10 @@ datasets:
       Where the platform cannot tell a refunded tip from a refund of goods,
       as at Shopify, the tip counts as a refund. Its metrics count only the
       refunds of orders the store's sales reports count (in_sales_reports),
-      as those reports count returns.
+      as those reports count returns. At BigCommerce a refund carries its
+      order's flag, and an order refunded in full (status Refunded) is not
+      in the reports, so its refunds are in no refund metric: they are not
+      all the money paid back.
     ai_context:
       synonyms: [returns, refunds issued, money back]
     fields:
@@ -1716,7 +1722,9 @@ datasets:
           Money paid back, with the tax paid back, by the date the refund was
           made. For refunds by the date of their order, use
           orders.refunded_amount. "Refunds in September" means
-          refunds.refunds_total by refunds.refund_month.
+          refunds.refunds_total by refunds.refund_month. At BigCommerce it
+          leaves out the refunds of orders refunded in full, which the
+          reports do not count: not all the money paid back.
         datatype: Decimal
         ai_context:
           synonyms: [refunded, refunds issued, money returned, returns amount]
