@@ -28,7 +28,7 @@ packages:
 ```
 
 The Shopify, WooCommerce and BigCommerce packages write the same tables,
-so a project installs one of them: with both, dbt stops before building anything. A
+so a project installs one of them: with two or more, dbt stops before building anything. A
 business with a store on each builds them into separate target
 databases, as for [several stores](#several-stores-properties-or-networks).
 

@@ -533,7 +533,9 @@ datasets:
           they were made, use refunds.refunds_total. Not the "sales reversals"
           (formerly "returns") of store reports, which are without tax and
           count a cancelled unpaid order as value removed;
-          sales_events.net_revenue already leaves that order out.
+          sales_events.net_revenue already leaves that order out. At
+          BigCommerce it leaves out the orders refunded in full, which the
+          reports do not count; orders.refunded_total of each order has them.
         datatype: Decimal
         ai_context:
           synonyms: [refunded on orders, returns of these orders]
@@ -542,7 +544,9 @@ datasets:
         description: >
           Share of revenue paid back, from 0 to 1: orders.refunded_amount over
           orders.revenue, cancelled orders in both where the store's reports
-          count them.
+          count them. At BigCommerce it leaves out the orders refunded in
+          full, which the reports do not count; orders.refunded_total of each
+          order has them.
         datatype: Float
         ai_context:
           synonyms: [return rate, refund share, refund percentage]
