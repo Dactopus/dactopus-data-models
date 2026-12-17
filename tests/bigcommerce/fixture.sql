@@ -18,7 +18,12 @@
 --         of 1 Mug (status 14), July 22
 --   1003  customer 2, prices without tax, July 5: 4 Graphic Tees at 25,
 --         promotion 10 and the coupons TEN (10) and WELCOME, shipping 10,
---         tax 9. Total 99
+--         tax 9. Total 99. Its first version, loaded at 01:00, is customer
+--         3's: the order was moved to customer 2 at 02:00. It is no order
+--         of customer 3's: 1004 is their first, however the build runs
+--         (an incremental run that changes 1004 alone, by its refund,
+--         numbers the orders of customer 3 and must not read 1003's
+--         first version)
 --   1004  customer 3, paid in USD at 0.65 (AUD 1 = USD 0.65), prices with
 --         tax, July 10: 1 Cap, shipping 6.50 plus tax, total USD 71.50 =
 --         AUD 110. Refund of USD 32.50 = AUD 50 with no items (status 14)
@@ -84,9 +89,13 @@ INSERT INTO {db:Identifier}.orders VALUES
 (1002, 1, '2026-07-20 04:00:00', '2026-07-22 05:00:00', 14, 'captured', false, true,
  248.3273, 273.16, 9.09, 255.84, 23.26, 0, 27.32, 'AUD', 'AUD', 1, 'manual',
  'carol@example.com', 'AU', 'Victoria', 'Melbourne', '2026-07-22 06:00:00'),
-(1003, 2, '2026-07-05 00:30:00', '2026-07-05 00:30:00', 11, 'captured', false, false,
+-- 1003 was placed under customer 3's account and moved to customer 2 later.
+(1003, 3, '2026-07-05 00:30:00', '2026-07-05 00:30:00', 11, 'captured', false, false,
  100, 110, 10, 99, 9, 10, 10, 'AUD', 'AUD', 1, 'www',
- 'dan@example.com', 'AU', 'Queensland', 'Brisbane', '2026-07-05 01:00:00'),
+ 'erin@example.com', 'AU', 'Queensland', 'Brisbane', '2026-07-05 01:00:00'),
+(1003, 2, '2026-07-05 00:30:00', '2026-07-05 02:00:00', 11, 'captured', false, false,
+ 100, 110, 10, 99, 9, 10, 10, 'AUD', 'AUD', 1, 'www',
+ 'dan@example.com', 'AU', 'Queensland', 'Brisbane', '2026-07-05 03:00:00'),
 (1004, 3, '2026-07-10 06:00:00', '2026-07-12 00:30:00', 14, 'captured', false, true,
  58.5, 64.35, 6.5, 71.5, 6.5, 0, 0, 'USD', 'AUD', 0.65, 'www',
  'erin@example.com', 'US', 'California', 'San Francisco', '2026-07-12 01:00:00'),
@@ -189,6 +198,7 @@ INSERT INTO {db:Identifier}.order_lines VALUES
 (100102, 1001, '2026-07-03 03:00:00', 102, 1021, 'MUG', 'Mug', 1, 50, 55, 4.4, 6.6, 0, '2026-07-03 04:00:01'),
 (100201, 1002, '2026-07-22 05:00:00', 102, 1021, 'MUG', 'Mug', 2, 248.3273, 273.16, 22.35, 27.32, 1, '2026-07-22 06:00:01'),
 (100301, 1003, '2026-07-05 00:30:00', 101, 1011, 'TEE-G', 'Graphic Tee', 4, 100, 110, 8, 20, 0, '2026-07-05 01:00:01'),
+(100301, 1003, '2026-07-05 02:00:00', 101, 1011, 'TEE-G', 'Graphic Tee', 4, 100, 110, 8, 20, 0, '2026-07-05 03:00:01'),
 (100401, 1004, '2026-07-12 00:30:00', 103, 1031, 'CAP', 'Cap', 1, 58.5, 64.35, 5.85, 0, 0, '2026-07-12 01:00:01'),
 (100501, 1005, '2026-07-07 02:30:00', 102, 1021, 'MUG', 'Mug', 1, 50, 55, 5, 0, 1, '2026-07-07 03:00:01'),
 (100601, 1006, '2026-07-08 01:00:00', 101, 1011, 'TEE-G', 'Graphic Tee', 2, 40, 44, 4, 0, 0, '2026-07-08 02:00:01'),
@@ -223,6 +233,7 @@ INSERT INTO {db:Identifier}.order_shipping_addresses VALUES
 (1, 1001, '2026-07-03 03:00:00', 'AU', 'New South Wales', 'Sydney', '2000', '2026-07-03 04:00:01'),
 (1, 1002, '2026-07-22 05:00:00', 'AU', 'Victoria', 'Melbourne', '3000', '2026-07-22 06:00:01'),
 (1, 1003, '2026-07-05 00:30:00', 'AU', 'Queensland', 'Brisbane', '4000', '2026-07-05 01:00:01'),
+(1, 1003, '2026-07-05 02:00:00', 'AU', 'Queensland', 'Brisbane', '4000', '2026-07-05 03:00:01'),
 (1, 1004, '2026-07-12 00:30:00', 'US', 'California', 'San Francisco', '94105', '2026-07-12 01:00:01'),
 (1, 1005, '2026-07-07 02:30:00', 'AU', 'Western Australia', 'Perth', '6000', '2026-07-07 03:00:01'),
 (1, 1006, '2026-07-11 07:00:00', 'AU', 'South Australia', 'Adelaide', '5000', '2026-07-11 08:00:01'),
@@ -239,9 +250,10 @@ INSERT INTO {db:Identifier}.order_coupons VALUES
 (1, 1001, '2026-07-01 02:00:00', 'SAVE5', '2026-07-01 03:00:01'),
 (1, 1001, '2026-07-03 03:00:00', 'SAVE5', '2026-07-03 04:00:01'),
 (1, 1003, '2026-07-05 00:30:00', 'TEN', '2026-07-05 01:00:01'),
-(2, 1003, '2026-07-05 00:30:00', 'WELCOME', '2026-07-05 01:00:01'),
+(1, 1003, '2026-07-05 02:00:00', 'TEN', '2026-07-05 03:00:01'),
+(2, 1003, '2026-07-05 02:00:00', 'WELCOME', '2026-07-05 03:00:01'),
 -- The same coupon listed twice counts once.
-(3, 1003, '2026-07-05 00:30:00', 'TEN', '2026-07-05 01:00:01');
+(3, 1003, '2026-07-05 02:00:00', 'TEN', '2026-07-05 03:00:01');
 
 INSERT INTO {db:Identifier}.refunds VALUES
 -- (id, order_id, created, total_amount, loaded_at)

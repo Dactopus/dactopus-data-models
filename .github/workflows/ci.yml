@@ -922,7 +922,9 @@ jobs:
       # an incremental run: all but a few rows, then rows that only a
       # trigger brings back in. 1002, a customer's second order, comes with
       # its refund 5002 and renumbers nothing but itself; the refund 5003,
-      # alone, changes 1004, which no other table of it touches; the
+      # alone, changes 1004, which no other table of it touches, and
+      # numbers customer 3's orders: 1003, now customer 2's, is not one of
+      # them, though its first version is customer 3's; the
       # archived version of 1009 comes after 1009 is built and takes it out
       # of every table; the later versions of 1006, cancelled, come after
       # the first of them is built and change nothing: it stays paid and has

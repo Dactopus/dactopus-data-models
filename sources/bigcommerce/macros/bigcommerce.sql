@@ -9,8 +9,11 @@
    refunds. A table with another sorting key gives the same rows, sorted in
    memory. `version` is None for a table whose rows have none: the later
    load wins. `where` filters whole keys before the sort, so a run sorts
-   only them; `select` names the columns to read, for a pass that needs a
-   few of them. #}
+   only them: it may read the key's columns and nothing a later version can
+   change (a condition on a customer_id would pick an order's old version
+   where its latest is another customer's); a condition on the latest
+   version goes after the macro. `select` names the columns to read, for a
+   pass that needs a few of them. #}
 {% macro bigcommerce_latest(table, key, version='date_modified', where='true', select='*') -%}
 (SELECT {{ select }} FROM {{ source('bigcommerce_raw', table) }} WHERE {{ where }}
  ORDER BY {{ key }}{% if version and version not in key.replace(' ', '').split(',') %}, {{ version }} DESC{% endif %}, loaded_at DESC LIMIT 1 BY {{ key }})
