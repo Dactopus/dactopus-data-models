@@ -1,0 +1,237 @@
+version: 2
+# Structural checks only; descriptions live in entities/commerce.yaml.
+models:
+  - name: orders
+    columns:
+      - {name: source_id, data_type: "LowCardinality(String)", data_tests: [bigcommerce_one_source_id]}
+      - {name: order_id, data_type: UInt64, data_tests: [unique, not_null]}
+      - {name: order_number, data_type: String}
+      - {name: order_date, data_type: Date, data_tests: [not_null]}
+      - {name: order_time, data_type: "DateTime('UTC')"}
+      - name: financial_status
+        data_type: "Nullable(String)"
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [unpaid, paid, partially_refunded, refunded, voided]
+      - name: fulfillment_status
+        data_type: "Nullable(String)"
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [unfulfilled, partially_fulfilled, fulfilled]
+      - {name: is_cancelled, data_type: Bool}
+      - {name: in_sales_reports, data_type: Bool}
+      - {name: channel, data_type: "Nullable(String)"}
+      - {name: currency, data_type: String, data_tests: [not_null]}
+      - {name: platform, data_type: "LowCardinality(String)"}
+      - {name: shipping_country, data_type: "Nullable(String)"}
+      - {name: shipping_region, data_type: "Nullable(String)"}
+      - {name: shipping_city, data_type: "Nullable(String)"}
+      - {name: billing_country, data_type: "Nullable(String)"}
+      - {name: billing_region, data_type: "Nullable(String)"}
+      - {name: billing_city, data_type: "Nullable(String)"}
+      - {name: customer_id, data_type: "Nullable(Int64)"}
+      - {name: customer_order_number, data_type: "Nullable(UInt64)"}
+      - {name: new_vs_repeat, data_type: "Nullable(String)"}
+      - {name: days_since_previous_order, data_type: "Nullable(Int64)"}
+      - {name: months_since_first_order, data_type: "Nullable(Int64)"}
+      - {name: item_quantity, data_type: Int64}
+      - {name: discount_code_count, data_type: UInt64}
+      - {name: total, data_type: "Decimal(38, 8)"}
+      - {name: subtotal, data_type: "Decimal(38, 8)"}
+      - {name: discount_total, data_type: "Decimal(38, 8)"}
+      - {name: shipping_total, data_type: "Decimal(38, 8)"}
+      - {name: tax_total, data_type: "Decimal(38, 8)"}
+      - {name: refunded_total, data_type: "Decimal(38, 8)"}
+      - {name: net_total, data_type: "Decimal(38, 8)"}
+      - {name: updated_at, data_type: "DateTime('UTC')"}
+      - {name: customer_email, data_type: "Nullable(String)"}
+      - {name: status_id, data_type: UInt16}
+      - {name: taxes_included, data_type: Bool}
+      - {name: discount_codes, data_type: "Array(String)"}
+      - {name: shipping_postcode, data_type: "Nullable(String)"}
+      - {name: line_item_count, data_type: UInt64}
+      - {name: loaded_at, data_type: "DateTime64(6, 'UTC')"}
+  - name: customers
+    columns:
+      - {name: source_id, data_type: "LowCardinality(String)", data_tests: [bigcommerce_one_source_id]}
+      - {name: customer_id, data_type: Int64, data_tests: [unique, not_null]}
+      - {name: first_order_date, data_type: Date, data_tests: [not_null]}
+      - {name: last_order_date, data_type: Date, data_tests: [not_null]}
+      - {name: number_of_orders, data_type: UInt64}
+      - {name: net_total, data_type: "Decimal(38, 8)"}
+      - {name: second_order_within_30_days, data_type: "Nullable(Bool)"}
+      - {name: second_order_within_60_days, data_type: "Nullable(Bool)"}
+      - {name: second_order_within_90_days, data_type: "Nullable(Bool)"}
+      - {name: second_order_within_365_days, data_type: "Nullable(Bool)"}
+  - name: order_lines
+    columns:
+      - {name: source_id, data_type: "LowCardinality(String)", data_tests: [bigcommerce_one_source_id]}
+      - {name: line_id, data_type: UInt64, data_tests: [unique, not_null]}
+      - name: order_id
+        data_type: UInt64
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('orders')
+                field: order_id
+      - {name: in_sales_reports, data_type: Bool}
+      - {name: product_id, data_type: "Nullable(UInt64)"}
+      - {name: variant_id, data_type: "Nullable(UInt64)"}
+      - {name: sku, data_type: "Nullable(String)"}
+      - {name: title, data_type: String}
+      - {name: quantity, data_type: Int64}
+      - {name: current_quantity, data_type: Int64}
+      - {name: line_total, data_type: "Decimal(38, 8)"}
+      - {name: returned_quantity, data_type: Int64}
+      - {name: returned_amount, data_type: "Decimal(38, 8)"}
+      - {name: order_updated_at, data_type: "DateTime('UTC')"}
+      - {name: order_date, data_type: Date}
+      - {name: line_tax, data_type: "Decimal(38, 8)"}
+      - {name: discount_total, data_type: "Decimal(38, 8)"}
+      - {name: loaded_at, data_type: "DateTime64(6, 'UTC')"}
+  - name: refunds
+    columns:
+      - {name: source_id, data_type: "LowCardinality(String)", data_tests: [bigcommerce_one_source_id]}
+      - {name: refund_id, data_type: UInt64, data_tests: [unique, not_null]}
+      - name: order_id
+        data_type: UInt64
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('orders')
+                field: order_id
+      - {name: in_sales_reports, data_type: Bool}
+      - {name: refund_date, data_type: Date, data_tests: [not_null]}
+      - {name: refund_time, data_type: "DateTime('UTC')"}
+      - {name: refunded_amount, data_type: "Decimal(38, 8)"}
+      - {name: refunded_quantity, data_type: UInt64}
+      - {name: loaded_at, data_type: "DateTime64(6, 'UTC')"}
+  - name: products
+    columns:
+      - {name: source_id, data_type: "LowCardinality(String)", data_tests: [bigcommerce_one_source_id]}
+      - {name: product_id, data_type: UInt64, data_tests: [unique, not_null]}
+      - {name: title, data_type: String}
+      - name: status
+        data_type: "Nullable(String)"
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [active, draft, archived]
+      - {name: last_sold_date, data_type: "Nullable(Date)"}
+  - name: product_categories_all
+    columns:
+      - {name: source_id, data_type: "LowCardinality(String)", data_tests: [bigcommerce_one_source_id]}
+      - {name: product_id, data_type: UInt64, data_tests: [not_null]}
+      - {name: category, data_type: String, data_tests: [not_null]}
+      - {name: category_path, data_type: String, data_tests: [not_null]}
+      - {name: is_direct, data_type: Bool}
+  - name: product_brands_all
+    columns:
+      - {name: source_id, data_type: "LowCardinality(String)", data_tests: [bigcommerce_one_source_id]}
+      - {name: product_id, data_type: UInt64, data_tests: [not_null]}
+      - {name: brand, data_type: String, data_tests: [not_null]}
+  - name: product_brands
+    columns:
+      - {name: source_id, data_type: "LowCardinality(String)", data_tests: [bigcommerce_one_source_id]}
+      - name: product_id
+        data_type: UInt64
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('products')
+                field: product_id
+      - {name: brand, data_type: String}
+  - name: line_categories
+    columns:
+      - {name: source_id, data_type: "LowCardinality(String)", data_tests: [bigcommerce_one_source_id]}
+      - name: line_id
+        data_type: UInt64
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('order_lines')
+                field: line_id
+      - {name: in_sales_reports, data_type: Bool}
+      - {name: category, data_type: "Nullable(String)"}
+      - {name: category_path, data_type: "Nullable(String)"}
+      - {name: is_direct, data_type: Bool}
+      - {name: quantity, data_type: Int64}
+      - {name: line_total, data_type: "Decimal(38, 8)"}
+      - {name: returned_quantity, data_type: Int64}
+      - {name: returned_amount, data_type: "Decimal(38, 8)"}
+      - {name: current_quantity, data_type: Int64}
+  - name: line_brands
+    columns:
+      - {name: source_id, data_type: "LowCardinality(String)", data_tests: [bigcommerce_one_source_id]}
+      - name: line_id
+        data_type: UInt64
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('order_lines')
+                field: line_id
+      - {name: in_sales_reports, data_type: Bool}
+      - {name: brand, data_type: "Nullable(String)"}
+      - {name: quantity, data_type: Int64}
+      - {name: line_total, data_type: "Decimal(38, 8)"}
+      - {name: returned_quantity, data_type: Int64}
+      - {name: returned_amount, data_type: "Decimal(38, 8)"}
+      - {name: current_quantity, data_type: Int64}
+  - name: order_discount_codes
+    data_tests:
+      - bigcommerce_unique_key:
+          arguments:
+            columns: [order_id, discount_code]
+    columns:
+      - {name: source_id, data_type: "LowCardinality(String)", data_tests: [bigcommerce_one_source_id]}
+      - name: order_id
+        data_type: UInt64
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('orders')
+                field: order_id
+      - {name: discount_code, data_type: String, data_tests: [not_null]}
+      - {name: in_sales_reports, data_type: Bool}
+      - {name: customer_id, data_type: "Nullable(Int64)"}
+      - {name: total, data_type: "Decimal(38, 8)"}
+      - {name: discount_total, data_type: "Decimal(38, 8)"}
+  - name: sales_events
+    columns:
+      - {name: source_id, data_type: "LowCardinality(String)", data_tests: [bigcommerce_one_source_id]}
+      - {name: event_id, data_type: String, data_tests: [unique, not_null]}
+      - name: event_type
+        data_type: String
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [order, refund]
+      - name: order_id
+        data_type: UInt64
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('orders')
+                field: order_id
+      - {name: event_date, data_type: Date, data_tests: [not_null]}
+      - {name: event_time, data_type: "DateTime('UTC')"}
+      - {name: amount, data_type: "Decimal(38, 8)", data_tests: [not_null]}
+  - name: product_categories
+    columns:
+      - {name: source_id, data_type: "LowCardinality(String)", data_tests: [bigcommerce_one_source_id]}
+      - {name: product_id, data_type: UInt64}
+      - {name: category, data_type: String}
+      - {name: category_path, data_type: String}
+      - {name: is_direct, data_type: Bool}
