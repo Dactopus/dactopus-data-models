@@ -111,8 +111,8 @@ rank or compare amounts in two. A customer of two stores counts in each.
 The Shopify, WooCommerce and BigCommerce packages build the tables the
 model reads;
 where their numbers differ from the stores' own reports, and why:
-[Known differences from Shopify's reports](../sources/shopify/README.md#known-differences-from-shopifys-reports)
-[Known differences from WooCommerce Analytics](../sources/woocommerce/README.md#known-differences-from-woocommerce-analytics)
+[Known differences from Shopify's reports](../sources/shopify/README.md#known-differences-from-shopifys-reports),
+[Known differences from WooCommerce Analytics](../sources/woocommerce/README.md#known-differences-from-woocommerce-analytics),
 and [Known differences from BigCommerce Analytics](../sources/bigcommerce/README.md#known-differences-from-bigcommerce-analytics).
 Time zones, several stores and installing the packages:
 [deployment.md](deployment.md).

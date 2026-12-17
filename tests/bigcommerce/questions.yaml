@@ -9,11 +9,11 @@
 # left out: 1001 (253), 1002 (255.84), 1003 (99), 1004 (110), 1007 (44),
 # 1008 (35, its latest version by date_modified and load), 1011 (10), 1012
 # (20), 1013 (55) and the guests 1102 (2), 1103 (4), 1108 (32) and 1109 (64):
-# 13 orders. Not counted, 9 more: 1005 (refunded whole, status 4), 1006
+# 13 orders. Not counted, 10 in all: 1005 (refunded whole, status 4), 1006
 # (cancelled), the guests 1101, 1106, 1107, 1112 and 1113 (Pending, Declined,
 # Awaiting Payment, Manual Verification Required, Disputed), 1114 (Cancelled)
 # and 1115 (Awaiting Payment), and the guest 1014 (refunded whole in two
-# parts, status 4, USD 71.50 at 0.650005 = 109.99915385): 10 more. 1009
+# parts, status 4, USD 71.50 at 0.650005 = 109.99915385). 1009
 # (archived) and 1100 (Incomplete) are in no table: 23 orders in all.
 time_zone: Australia/Sydney
 cases:

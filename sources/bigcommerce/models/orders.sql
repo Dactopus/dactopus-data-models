@@ -36,8 +36,9 @@ SELECT
     o.id AS order_id,
     -- The number the customer sees in the email and on the confirmation page.
     toString(o.id) AS order_number,
-    -- date_created in the store's time zone, the date BigCommerce's reports
-    -- use: the zone the store had when the order was placed (README.md).
+    -- date_created in bigcommerce_timezone. The reports use the zone the
+    -- store had when the order was placed, which the package does not
+    -- follow (README.md).
     toDate(o.date_created, '{{ var("bigcommerce_timezone") }}') AS order_date,
     o.date_created AS order_time,
     -- The order's payment_status, lower-cased. Its documented values

@@ -17,7 +17,7 @@ format, with IoT devices as a reference domain. Two kinds of content:
   Shopify, WooCommerce, BigCommerce and Sensor.Community are available.
 
 A store on Shopify, a BigCommerce store and a WooCommerce store on its own
-MySQL look the same once mapped, and one query works on both; unions add up several
+MySQL look the same once mapped, and one query works on all of them; unions add up several
 stores, properties or networks
 ([deployment](docs/deployment.md#several-stores-properties-or-networks)).
 BI tools read the tables, AI agents the model through
