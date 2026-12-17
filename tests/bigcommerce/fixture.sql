@@ -43,6 +43,12 @@
 --   1012  customer 9, July 1 00:00:00 Sydney (14:00:00 UTC), total 20
 --   1013  customer 10, July 25: a store without Multi-Currency: no store
 --         currency and no rate. 1 Hidden item, tax 5, total 55
+--   1014  a guest paying in USD at an uneven rate, 0.650005 (AUD 1 = USD
+--         0.650005), prices without tax, August 10: 1 Cap, tax 6.50, total
+--         USD 71.50 = AUD 109.99915385. Refunded in full in two parts,
+--         USD 32.50 and USD 39.00 (status 4): converted one by one they
+--         come to 109.99915386 (49.99961539 + 59.99953847), a hundred
+--         millionth more than the order. Not in the reports
 --   1100  status 0 Incomplete (an abandoned checkout), 512: in no table
 --   11xx  guests, one per other status, 2^k each: 1101 Pending 1,
 --         1102 Shipped 2, 1103 Partially Shipped 4, 1106 Declined 8,
@@ -133,6 +139,9 @@ INSERT INTO {db:Identifier}.orders VALUES
 (1013, 10, '2026-07-25 02:00:00', '2026-07-25 02:00:00', 10, 'paid', false, false,
  50, 55, 0, 55, 5, 0, 0, 'AUD', NULL, NULL, 'www',
  'liam@example.com', 'AU', 'Victoria', 'Melbourne', '2026-07-25 03:00:00'),
+(1014, 0, '2026-08-10 03:00:00', '2026-08-10 05:30:00', 4, 'captured', false, false,
+ 65, 71.5, 0, 71.5, 6.5, 0, 0, 'USD', 'AUD', 0.650005, 'www',
+ NULL, NULL, NULL, NULL, '2026-08-10 06:00:00'),
 (1100, 0, '2026-08-01 02:00:00', '2026-08-01 02:00:00', 0, '', false, false,
  512, 512, 0, 512, 0, 0, 0, 'AUD', 'AUD', 1, 'www',
  NULL, NULL, NULL, NULL, '2026-08-01 03:00:00'),
@@ -196,6 +205,7 @@ INSERT INTO {db:Identifier}.order_lines VALUES
 (101101, 1011, '2026-06-30 13:59:59', 104, 1041, 'RETIRED', 'Retired', 1, 10, 10, 0, 0, 0, '2026-06-30 15:00:01'),
 (101201, 1012, '2026-06-30 14:00:00', 103, 1031, 'CAP', 'Cap', 2, 20, 20, 0, 0, 0, '2026-06-30 15:00:01'),
 (101301, 1013, '2026-07-25 02:00:00', 105, 1051, 'HIDDEN', 'Hidden', 1, 50, 55, 5, 0, 0, '2026-07-25 03:00:01'),
+(101401, 1014, '2026-08-10 05:30:00', 103, 1031, 'CAP', 'Cap', 1, 65, 71.5, 6.5, 0, 1, '2026-08-10 06:00:01'),
 (110001, 1100, '2026-08-01 02:00:00', 103, 1031, 'CAP', 'Cap', 1, 512, 512, 0, 0, 0, '2026-08-01 03:00:01'),
 (110101, 1101, '2026-08-02 02:00:00', 103, 1031, 'CAP', 'Cap', 1, 1, 1, 0, 0, 0, '2026-08-02 03:00:01'),
 (110201, 1102, '2026-08-03 02:00:00', 103, 1031, 'CAP', 'Cap', 1, 2, 2, 0, 0, 0, '2026-08-03 03:00:01'),
@@ -241,7 +251,10 @@ INSERT INTO {db:Identifier}.refunds VALUES
 (5003, 1004, '2026-07-12 00:00:00', 32.5, '2026-07-12 01:00:02'),
 (5004, 1005, '2026-07-07 02:00:00', 66, '2026-07-07 03:00:02'),
 -- The same refund loaded twice counts once.
-(5004, 1005, '2026-07-07 02:00:00', 66, '2026-07-07 04:00:02');
+(5004, 1005, '2026-07-07 02:00:00', 66, '2026-07-07 04:00:02'),
+-- 1014's USD 71.50 in two parts: together they are the order's total.
+(5006, 1014, '2026-08-10 04:00:00', 32.5, '2026-08-10 06:00:02'),
+(5007, 1014, '2026-08-10 05:00:00', 39, '2026-08-10 06:00:02');
 
 INSERT INTO {db:Identifier}.refund_items VALUES
 -- (refund_id, order_id, item_type, item_id, quantity, loaded_at)
@@ -251,7 +264,8 @@ INSERT INTO {db:Identifier}.refund_items VALUES
 (5004, 1005, 'PRODUCT', 100501, 1, '2026-07-07 03:00:02'),
 (5004, 1005, 'SHIPPING', 1005, 0, '2026-07-07 03:00:02'),
 (5004, 1005, 'PRODUCT', 100501, 1, '2026-07-07 04:00:02'),
-(5004, 1005, 'SHIPPING', 1005, 0, '2026-07-07 04:00:02');
+(5004, 1005, 'SHIPPING', 1005, 0, '2026-07-07 04:00:02'),
+(5006, 1014, 'PRODUCT', 101401, 1, '2026-08-10 06:00:02');
 
 INSERT INTO {db:Identifier}.categories VALUES
 -- (id, parent_id, name, deleted_at, loaded_at)

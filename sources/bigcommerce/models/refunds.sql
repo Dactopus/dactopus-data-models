@@ -28,13 +28,24 @@ SELECT
     -- `created` in the store's time zone, the date the refund counts on.
     toDate(r.created, '{{ var("bigcommerce_timezone") }}') AS refund_date,
     r.created AS refund_time,
-    {{ bigcommerce_money('r.total_amount') }} AS refunded_amount,
+    -- The conversion of what the order's refunds had paid back by this one
+    -- (their sum up to it, in the order of their time) less that of the sum
+    -- before it, so the refunds of an order add up to the conversion of
+    -- their sum. Each converted and rounded on its own, the two parts of an
+    -- order refunded in full could come to a hundred millionth more than
+    -- its total (orders.sql), and its net_total would go below 0.
+    {{ bigcommerce_money('r.paid_back') }} - {{ bigcommerce_money('r.paid_back - r.total_amount') }} AS refunded_amount,
     -- Units refunded: the product items of the refund. A refund of
     -- shipping or an amount alone takes none back.
     toUInt64(ifNull(q.quantity, 0)) AS refunded_quantity,
     -- When the refund was loaded; the next incremental run starts from it.
     r.loaded_at AS loaded_at
-FROM {{ bigcommerce_latest('refunds', 'order_id, id', version='created', where=kept_by_order) }} AS r
+FROM
+(
+    SELECT *, sum(total_amount) OVER (PARTITION BY order_id ORDER BY created, id
+                                      ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS paid_back
+    FROM {{ bigcommerce_latest('refunds', 'order_id, id', version='created', where=kept_by_order) }}
+) AS r
 INNER JOIN
 (
     SELECT id, status_id, {{ bigcommerce_rate() }} AS rate
