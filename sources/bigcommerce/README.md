@@ -86,7 +86,7 @@ the README's [Quick start](../../README.md#quick-start).
 3. **Export** the orders changed since a time and the catalog: save the
    script below as `export_bigcommerce.py` and run it with the store hash
    and the token, the first time from a date before the store's first
-   order:
+   order. The later loads take the time from the file `since` (step 6):
 
    ```bash
    BIGCOMMERCE_STORE_HASH=<hash> BIGCOMMERCE_ACCESS_TOKEN=<token> uv run --with certifi export_bigcommerce.py 2000-01-01T00:00:00Z data/bigcommerce
@@ -101,16 +101,26 @@ the README's [Quick start](../../README.md#quick-start).
      and be skipped. For each order it reads its products, shipping
      addresses and coupons, page by page, and its refunds with their
      items (a request each, so a store with thousands of orders needs
-     minutes);
+     minutes). An order deleted for good between the list and these
+     requests (a 404) is skipped, with all its rows;
    - reads the store's time zone and writes the zone for
      `bigcommerce_timezone` to `store.json` (step 2);
    - reads the catalog's products changed since, and every category and
      brand;
    - writes one JSON file per input table, with only the columns
-     `input.sql` declares, and the ids of the catalog in
-     `catalog_ids.json`: a product, category or brand that was in the last
-     run's list and is not now was deleted, and comes as a row with its
-     deletion time.
+     `input.sql` declares;
+   - compares the ids of the catalog with `catalog_ids.json`, the list of
+     the last loaded run: a product, category or brand of that list that
+     is not in this run's list is requested by its id. Only a 404 marks it
+     deleted, and it comes as a row with its deletion time; any other
+     answer keeps it, since a listing skips a product when another is
+     deleted while its pages are read;
+   - writes last, after all the files, `next_catalog_ids.json` (the ids
+     for the next comparison) and `next_since`, the time the export
+     started less an hour (the hour covers a clock that differs from
+     BigCommerce's). Step 4 makes them the list and `since` once the
+     load has succeeded, so a failed load followed by a new export
+     reads again what the failed one exported.
 
    It needs [uv](https://docs.astral.sh/uv/) to install `certifi`:
    python.org's Python on macOS does not see the system's root
@@ -120,7 +130,7 @@ the README's [Quick start](../../README.md#quick-start).
 
    ```python
    import json, os, pathlib, ssl, sys, time, urllib.error, urllib.request
-   from datetime import datetime, timezone
+   from datetime import datetime, timedelta, timezone
    from decimal import Decimal
    from email.utils import parsedate_to_datetime
    import certifi
@@ -129,11 +139,17 @@ the README's [Quick start](../../README.md#quick-start).
    since, out = sys.argv[1], pathlib.Path(sys.argv[2])
    BASE = f"https://api.bigcommerce.com/stores/{store}/"
    TLS = ssl.create_default_context(cafile=certifi.where())
-   NOW = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+   STARTED = datetime.now(timezone.utc)
+   NOW = STARTED.strftime("%Y-%m-%d %H:%M:%S")
 
 
-   def get(path):
-       """One GET request; None for a 204, no content. Waits and retries on a 429."""
+   class Gone(Exception):
+       """A 404 on a resource that may have been deleted."""
+
+
+   def get(path, gone_ok=False):
+       """One GET request; None for a 204, no content. Waits and retries on a 429, 502 and 503.
+       A 404 raises Gone when gone_ok, otherwise the export stops."""
        request = urllib.request.Request(BASE + path, headers={"X-Auth-Token": token, "Accept": "application/json"})
        for attempt in range(6):
            try:
@@ -144,15 +160,17 @@ the README's [Quick start](../../README.md#quick-start).
                if error.code in (429, 502, 503):
                    time.sleep(2 ** attempt)
                    continue
+               if error.code == 404 and gone_ok:
+                   raise Gone(path)
                raise SystemExit(f"GET {path}: {error.code} {error.read().decode()[:300]}")
        raise SystemExit(f"GET {path}: gave up")
 
 
    def v2_pages(path):
-       """Every row of a V2 list, 250 at a time."""
+       """Every row of a V2 list of an order, 250 at a time. Gone if the order is deleted."""
        page, sep = 1, "&" if "?" in path else "?"
        while True:
-           rows = get(f"{path}{sep}limit=250&page={page}") or []
+           rows = get(f"{path}{sep}limit=250&page={page}", gone_ok=True) or []
            yield from rows
            if len(rows) < 250:
                return
@@ -210,47 +228,56 @@ the README's [Quick start](../../README.md#quick-start).
    for archived in ("false", "true"):
        for o in v2_orders(archived):
            oid, modified = o["id"], utc(o["date_modified"])
-           billing = o["billing_address"]
-           rate = o.get("store_default_to_transactional_exchange_rate")
-           tables["orders"].append({
-               "id": oid, "customer_id": o["customer_id"], "date_created": utc(o["date_created"]),
-               "date_modified": modified, "status_id": o["status_id"], "payment_status": o.get("payment_status") or "", "is_deleted": o["is_deleted"],
-               "is_tax_inclusive_pricing": o["is_tax_inclusive_pricing"],
-               "subtotal_ex_tax": money(o["subtotal_ex_tax"]), "subtotal_inc_tax": money(o["subtotal_inc_tax"]),
-               "shipping_cost_ex_tax": money(o["shipping_cost_ex_tax"]), "total_inc_tax": money(o["total_inc_tax"]),
-               "total_tax": money(o["total_tax"]), "coupon_discount": money(o["coupon_discount"]),
-               "discount_amount": money(o["discount_amount"]),
-               "default_currency_code": o["default_currency_code"],
-               "store_default_currency_code": o.get("store_default_currency_code") or None,
-               "store_default_to_transactional_exchange_rate": money(rate) if rate else None,
-               "order_source": o["order_source"], "billing_email": billing.get("email"),
-               "billing_country_iso2": billing.get("country_iso2"), "billing_state": billing.get("state"),
-               "billing_city": billing.get("city")})
-           for p in v2_pages(f"v2/orders/{oid}/products"):
-               tables["order_lines"].append({
-                   "id": p["id"], "order_id": oid, "order_date_modified": modified,
-                   "product_id": p["product_id"], "variant_id": p["variant_id"], "sku": p["sku"] or None,
-                   "name": p["name"], "quantity": p["quantity"], "total_ex_tax": money(p["total_ex_tax"]),
-                   "total_inc_tax": money(p["total_inc_tax"]), "total_tax": money(p["total_tax"]),
-                   "applied_discount_total": str(sum((Decimal(str(d["amount"])) for d in p["applied_discounts"]), Decimal(0))),
-                   "quantity_refunded": p["quantity_refunded"]})
-           for a in v2_pages(f"v2/orders/{oid}/shipping_addresses"):
-               tables["order_shipping_addresses"].append({
-                   "id": a["id"], "order_id": oid, "order_date_modified": modified,
-                   "country_iso2": a["country_iso2"], "state": a["state"], "city": a["city"], "zip": a["zip"]})
-           for c in v2_pages(f"v2/orders/{oid}/coupons"):
-               tables["order_coupons"].append({"id": c["id"], "order_id": oid, "order_date_modified": modified,
-                                               "code": c["code"]})
-           for r in (get(f"v3/orders/{oid}/payment_actions/refunds") or {"data": []})["data"]:
-               tables["refunds"].append({"id": r["id"], "order_id": oid, "created": utc(r["created"]),
-                                         "total_amount": money(r["total_amount"])})
-               for i in r["items"]:
-                   tables["refund_items"].append({"refund_id": r["id"], "order_id": oid, "item_type": i["item_type"],
-                                                  "item_id": i["item_id"], "quantity": i["quantity"] or 0})
+           part = {name: [] for name in tables}  # the order's rows, kept only if it is still there
+           try:
+               billing = o["billing_address"]
+               rate = o.get("store_default_to_transactional_exchange_rate")
+               part["orders"].append({
+                   "id": oid, "customer_id": o["customer_id"], "date_created": utc(o["date_created"]),
+                   "date_modified": modified, "status_id": o["status_id"], "payment_status": o.get("payment_status") or "", "is_deleted": o["is_deleted"],
+                   "is_tax_inclusive_pricing": o["is_tax_inclusive_pricing"],
+                   "subtotal_ex_tax": money(o["subtotal_ex_tax"]), "subtotal_inc_tax": money(o["subtotal_inc_tax"]),
+                   "shipping_cost_ex_tax": money(o["shipping_cost_ex_tax"]), "total_inc_tax": money(o["total_inc_tax"]),
+                   "total_tax": money(o["total_tax"]), "coupon_discount": money(o["coupon_discount"]),
+                   "discount_amount": money(o["discount_amount"]),
+                   "default_currency_code": o["default_currency_code"],
+                   "store_default_currency_code": o.get("store_default_currency_code") or None,
+                   "store_default_to_transactional_exchange_rate": money(rate) if rate else None,
+                   "order_source": o["order_source"], "billing_email": billing.get("email"),
+                   "billing_country_iso2": billing.get("country_iso2"), "billing_state": billing.get("state"),
+                   "billing_city": billing.get("city")})
+               for p in v2_pages(f"v2/orders/{oid}/products"):
+                   part["order_lines"].append({
+                       "id": p["id"], "order_id": oid, "order_date_modified": modified,
+                       "product_id": p["product_id"], "variant_id": p["variant_id"], "sku": p["sku"] or None,
+                       "name": p["name"], "quantity": p["quantity"], "total_ex_tax": money(p["total_ex_tax"]),
+                       "total_inc_tax": money(p["total_inc_tax"]), "total_tax": money(p["total_tax"]),
+                       "applied_discount_total": str(sum((Decimal(str(d["amount"])) for d in p["applied_discounts"]), Decimal(0))),
+                       "quantity_refunded": p["quantity_refunded"]})
+               for a in v2_pages(f"v2/orders/{oid}/shipping_addresses"):
+                   part["order_shipping_addresses"].append({
+                       "id": a["id"], "order_id": oid, "order_date_modified": modified,
+                       "country_iso2": a["country_iso2"], "state": a["state"], "city": a["city"], "zip": a["zip"]})
+               for c in v2_pages(f"v2/orders/{oid}/coupons"):
+                   part["order_coupons"].append({"id": c["id"], "order_id": oid, "order_date_modified": modified,
+                                                "code": c["code"]})
+               for r in (get(f"v3/orders/{oid}/payment_actions/refunds", gone_ok=True) or {"data": []})["data"]:
+                   part["refunds"].append({"id": r["id"], "order_id": oid, "created": utc(r["created"]),
+                                           "total_amount": money(r["total_amount"])})
+                   for i in r["items"]:
+                       part["refund_items"].append({"refund_id": r["id"], "order_id": oid, "item_type": i["item_type"],
+                                                    "item_id": i["item_id"], "quantity": i["quantity"] or 0})
+           except Gone:  # deleted between the list and its sub-resources: skip it
+               continue
+           for name, rows in part.items():
+               tables[name] += rows
 
-   # The catalog: products changed since, every category and brand. A product,
-   # category or brand that was in the last run's list and is not now was
-   # deleted: it comes as a row with deleted_at set.
+   # The catalog: products changed since, every category and brand. An id of the
+   # last loaded run's list that is not in this run's list is asked for by itself:
+   # a 404 means it was deleted and it comes as a row with deleted_at set; any other
+   # answer keeps it in the list. Pages shift when something is deleted during the
+   # run, so a missing id alone proves nothing. A 404 on a product, category and
+   # brand was checked on a store; the API reference does not state it.
    state_file = out / "catalog_ids.json"
    known = json.loads(state_file.read_text()) if state_file.exists() else {}
    ids = {"products": [], "categories": [], "brands": []}
@@ -267,16 +294,20 @@ the README's [Quick start](../../README.md#quick-start).
        ids["brands"].append(b["id"])
        tables["brands"].append({"id": b["id"], "name": b["name"]})
    for table, kept in ids.items():
-       for gone in sorted(set(known.get(table, [])) - set(kept)):
-           row = {"id": gone, "name": "", "deleted_at": NOW}
-           if table == "products":
-               row.update(brand_id=0, categories=[], is_visible=False, availability="disabled", date_modified=NOW)
-           if table == "categories":
-               row.update(parent_id=0)
-           tables[table].append(row)
+       for missing in sorted(set(known.get(table, [])) - set(kept)):
+           try:
+               get(f"v3/catalog/{table}/{missing}", gone_ok=True)
+           except Gone:
+               row = {"id": missing, "name": "", "deleted_at": NOW}
+               if table == "products":
+                   row.update(brand_id=0, categories=[], is_visible=False, availability="disabled", date_modified=NOW)
+               if table == "categories":
+                   row.update(parent_id=0)
+               tables[table].append(row)
+           else:
+               kept.append(missing)  # still there: the listing skipped it
 
    out.mkdir(parents=True, exist_ok=True)
-   state_file.write_text(json.dumps(ids))
    store_zone = get("v2/store")["timezone"]
    (out / "store.json").write_text(json.dumps({"timezone": zone(store_zone), "name": store_zone["name"],
                                                "raw_offset": store_zone["raw_offset"],
@@ -285,36 +316,51 @@ the README's [Quick start](../../README.md#quick-start).
    for name, rows in tables.items():
        (out / f"{name}.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
        print(name, len(rows))
+   # Written last, after every file above, and copied to catalog_ids.json and since only
+   # once the load has succeeded (step 4). The hour covers a clock that differs from the API's.
+   (out / "next_catalog_ids.json").write_text(json.dumps(ids))
+   (out / "next_since").write_text((STARTED - timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%SZ"))
    ```
 
    </details>
 
 4. **Load** the files into the input tables. The loop skips an empty
    file (nothing of its kind changed, often refunds), since ClickHouse
-   refuses an empty insert:
+   refuses an empty insert. It stops at the first insert that fails, and
+   only after all succeeded it keeps `next_since` as `since` and
+   `next_catalog_ids.json` as `catalog_ids.json`, which the next export
+   reads:
 
    ```bash
    clickhouse client --param_db=bigcommerce_raw --multiquery < sources/bigcommerce/input.sql
-   for t in orders order_lines order_shipping_addresses order_coupons refunds refund_items products categories brands; do
-       if [ -s data/bigcommerce/$t.jsonl ]; then
-           clickhouse client --query "INSERT INTO bigcommerce_raw.$t FORMAT JSONEachRow" < data/bigcommerce/$t.jsonl
-       fi
-   done
+   (
+       set -e
+       for t in orders order_lines order_shipping_addresses order_coupons refunds refund_items products categories brands; do
+           if [ -s data/bigcommerce/$t.jsonl ]; then
+               clickhouse client --query "INSERT INTO bigcommerce_raw.$t FORMAT JSONEachRow" < data/bigcommerce/$t.jsonl
+           fi
+       done
+       cp data/bigcommerce/next_since data/bigcommerce/since
+       cp data/bigcommerce/next_catalog_ids.json data/bigcommerce/catalog_ids.json
+   )
    ```
 
 5. **Build** with `bigcommerce_timezone` set to the store's zone, then
    validate and ask as above with it as `--time-zone`, at the database
    the tables went to (`CLICKHOUSE_DATABASE`, default `dactopus`).
-6. **Next loads.** Export from an hour before the latest change already
-   loaded, load, and build again: the build is incremental. The
-   Management API gives no history of an order: any change, a status, a
-   refund or a shipment, moves its `date_modified`, and the export
+6. **Next loads.** Export from the time in `since`, an hour before the
+   start of the last loaded export, load as in step 4, and build again:
+   the build is incremental. The start of the export, not the latest
+   change loaded, is the point to resume from: the export reads orders
+   by id, so an order changed during a long run, after its id was
+   passed, is not read again, and the next run has to cover that time.
+   The Management API gives no history of an order: any change, a status,
+   a refund or a shipment, moves its `date_modified`, and the export
    delivers the whole order again as a new version, which the package
    reads the latest of. A version delivered twice is harmless.
 
    ```bash
-   since=$(clickhouse client --query "SELECT formatDateTime(max(date_modified) - INTERVAL 1 HOUR, '%Y-%m-%dT%H:%i:%SZ') FROM bigcommerce_raw.orders")
-   BIGCOMMERCE_STORE_HASH=<hash> BIGCOMMERCE_ACCESS_TOKEN=<token> uv run --with certifi export_bigcommerce.py "$since" data/bigcommerce
+   BIGCOMMERCE_STORE_HASH=<hash> BIGCOMMERCE_ACCESS_TOKEN=<token> uv run --with certifi export_bigcommerce.py "$(cat data/bigcommerce/since)" data/bigcommerce
    ```
 
 ## Variables
@@ -455,4 +501,5 @@ Other numbers differ, as the model's descriptions say:
 - A change of the store's zone is not followed: dates are in one zone.
 - A product, category or brand deleted while the export's `catalog_ids.json`
   is missing is not marked deleted: the export finds deletions by
-  comparing its list with the last run's.
+  comparing its list with the last loaded run's, and confirms each one
+  with a request for the id.
