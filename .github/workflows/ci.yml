@@ -908,6 +908,8 @@ jobs:
       # The model is served in the zone the package was built in
       # (docs/deployment.md); the checks and validate run in it.
       OSSIE_CLICKHOUSE_TIME_ZONE: Australia/Sydney
+      # Checks that warn in a deployment fail here.
+      DACTOPUS_STRICT_TESTS: error
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v7
