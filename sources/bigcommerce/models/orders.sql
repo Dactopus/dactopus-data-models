@@ -95,7 +95,7 @@ SELECT
     o.billing_country_iso2 AS billing_country,
     o.billing_state AS billing_region,
     o.billing_city AS billing_city,
-    nullIf(toInt64(o.customer_id), 0) AS customer_id,
+    accurateCast(nullIf(o.customer_id, 0), 'Nullable(Int64)') AS customer_id,
     n.customer_order_number AS customer_order_number,
     multiIf(customer_order_number = 1, 'new', customer_order_number > 1, 'repeat', NULL) AS new_vs_repeat,
     n.days_since_previous_order AS days_since_previous_order,
