@@ -12,8 +12,9 @@
 # 13 orders. Not counted, 9 more: 1005 (refunded whole, status 4), 1006
 # (cancelled), the guests 1101, 1106, 1107, 1112 and 1113 (Pending, Declined,
 # Awaiting Payment, Manual Verification Required, Disputed), 1114 (Cancelled)
-# and 1115 (Awaiting Payment). 1009 (archived) and 1100 (Incomplete) are in
-# no table: 22 orders in all.
+# and 1115 (Awaiting Payment), and the guest 1014 (refunded whole in two
+# parts, status 4, USD 71.50 at 0.650005 = 109.99915385): 10 more. 1009
+# (archived) and 1100 (Incomplete) are in no table: 23 orders in all.
 time_zone: Australia/Sydney
 cases:
   # revenue = 253 + 255.84 + 99 + 110 + 44 + 35 + 10 + 20 + 55 = 881.84, and
@@ -67,15 +68,16 @@ cases:
   - metrics: [orders.order_count, orders.all_orders]
     dimensions: [orders.platform]
     expected:
-      - {platform: "bigcommerce", orders.order_count: 13, orders.all_orders: 22}
+      - {platform: "bigcommerce", orders.order_count: 13, orders.all_orders: 23}
   # All orders the package keeps, counted or not: 13 in the reports, 1005
-  # (66), 1006 (44) and the guests 1101, 1106, 1107, 1112, 1113, 1114 and
-  # 1115 (1 + 8 + 16 + 128 + 256 + 1024 + 2048) not: 66 + 44 + 3481 = 3591.
+  # (66), 1006 (44), 1014 (109.99915385) and the guests 1101, 1106, 1107,
+  # 1112, 1113, 1114 and 1115 (1 + 8 + 16 + 128 + 256 + 1024 + 2048) not:
+  # 66 + 44 + 109.99915385 + 3481 = 3700.99915385.
   - metrics: [orders.all_orders, orders.all_orders_total]
     dimensions: [orders.in_sales_reports]
     order: [orders.in_sales_reports]
     expected:
-      - {in_sales_reports: false, orders.all_orders: 9, orders.all_orders_total: 3591}
+      - {in_sales_reports: false, orders.all_orders: 10, orders.all_orders_total: 3700.99915385}
       - {in_sales_reports: true, orders.all_orders: 13, orders.all_orders_total: 983.84}
   # The cancelled orders are 1006 and the guest 1114: BigCommerce's reports
   # leave them out.
@@ -89,7 +91,7 @@ cases:
   # and 1113; and, with no payment recorded (empty), by the status of a
   # paid kind: 1007 (Completed), 1102 (Shipped) and 1103 (Partially
   # Shipped). partially_refunded 1001, 1002, 1004 (status 14); refunded 1005
-  # (status 4). unpaid: the guests 1101 (additional action required), 1106
+  # and 1014 (status 4). unpaid: the guests 1101 (additional action required), 1106
   # (declined), 1107 (authorized), 1109 (capture pending), 1112 (held for
   # review) and 1114 (Cancelled, nothing recorded). voided: the guest 1115
   # (void).
@@ -99,7 +101,7 @@ cases:
     expected:
       - {financial_status: "paid", orders.all_orders: 11}
       - {financial_status: "partially_refunded", orders.all_orders: 3}
-      - {financial_status: "refunded", orders.all_orders: 1}
+      - {financial_status: "refunded", orders.all_orders: 2}
       - {financial_status: "unpaid", orders.all_orders: 6}
       - {financial_status: "voided", orders.all_orders: 1}
   # A cancelled order keeps its payment state: 1006 was paid, 1114 was not.
@@ -116,7 +118,7 @@ cases:
     expected:
       - {sales_events.net_revenue: 0}
   # Fulfilled: Completed 1007, 1008, 1011, 1012, 1013 and the guest 1102
-  # (Shipped); partially 1103 (Partially Shipped); the other 15 are not:
+  # (Shipped); partially 1103 (Partially Shipped); the other 16 are not:
   # Awaiting Fulfillment, Awaiting Pickup and Awaiting Shipment, refunded,
   # cancelled and not paid.
   - metrics: [orders.all_orders]
@@ -125,7 +127,7 @@ cases:
     expected:
       - {fulfillment_status: "fulfilled", orders.all_orders: 6}
       - {fulfillment_status: "partially_fulfilled", orders.all_orders: 1}
-      - {fulfillment_status: "unfulfilled", orders.all_orders: 15}
+      - {fulfillment_status: "unfulfilled", orders.all_orders: 16}
   # The order source as BigCommerce names it (channel): 1002 and 1007 were
   # entered by hand (manual), 1005 came from outside (external, not counted:
   # a channel with no counted order has a row of 0).
@@ -208,7 +210,8 @@ cases:
   # Refunds by the date they were made, as the V3 refunds API dates them:
   # 5001 on July 3, 5003 (USD 32.50 = 50, no items) on July 12 (UTC midnight,
   # 10:00 in Sydney), 5002 on July 22; 5004 (July 7) belongs to the refunded
-  # 1005, not counted: a row of 0.
+  # 1005, and 5006 and 5007 (August 10) to the refunded 1014, not counted: a
+  # row of 0 each day.
   - metrics: [refunds.refund_count, refunds.refunds_total]
     dimensions: [refunds.refund_date]
     order: [refunds.refund_date]
@@ -217,12 +220,32 @@ cases:
       - {refund_date: "2026-07-07", refunds.refund_count: 0, refunds.refunds_total: 0}
       - {refund_date: "2026-07-12", refunds.refund_count: 1, refunds.refunds_total: 50}
       - {refund_date: "2026-07-22", refunds.refund_count: 1, refunds.refunds_total: 122.92}
-  # By the month of the order: 1001, 1002 and 1004 are July's.
+      - {refund_date: "2026-08-10", refunds.refund_count: 0, refunds.refunds_total: 0}
+  # By the month of the order: 1001, 1002 and 1004 are July's; 1014, August's,
+  # is not counted: a row of 0.
   - metrics: [refunds.refund_count, refunds.refunds_total]
     dimensions: [orders.order_month]
     order: [orders.order_month]
     expected:
       - {order_month: "2026-07-01", refunds.refund_count: 3, refunds.refunds_total: 280.72}
+      - {order_month: "2026-08-01", refunds.refund_count: 0, refunds.refunds_total: 0}
+  # 1014: USD 71.50 at 0.650005 is 71.50 / 0.650005 = 109.99915385 (to eight
+  # decimals), and it is refunded in full in two parts, USD 32.50 and USD
+  # 39.00. Each part converted and rounded alone is 49.99961539 and
+  # 59.99953847, 109.99915386 together, more than the order. The parts are
+  # the conversions of the running sum, 32.50 / 0.650005 = 49.99961539 and
+  # 71.50 / 0.650005 less that: 59.99953846. They add up to the total, the
+  # order is refunded to the last cent and earned 0.
+  - dimensions: [refunds.refund_id, refunds.refunded_amount]
+    filters: ["refunds.order_id = 1014"]
+    order: [refunds.refund_id]
+    expected:
+      - {refund_id: 5006, refunded_amount: 49.99961539}
+      - {refund_id: 5007, refunded_amount: 59.99953846}
+  - dimensions: [orders.order_id, orders.total, orders.refunded_total, orders.net_total]
+    filters: ["orders.order_id = 1014"]
+    expected:
+      - {order_id: 1014, total: 109.99915385, refunded_total: 109.99915385, net_total: 0}
   # The customer's orders in sequence of date_created, among the orders the
   # reports count, those of a customer with an account: 1002 is customer
   # 1's second (after 1001); 1006, cancelled, has no number and does not

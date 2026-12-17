@@ -12,6 +12,7 @@ bigcommerce,100801,true,Acme,5,35,0,0
 bigcommerce,101101,true,\N,1,10,0,0
 bigcommerce,101201,true,\N,2,20,0,0
 bigcommerce,101301,true,\N,1,50,0,0
+bigcommerce,101401,false,\N,1,99.99923078,1,99.99923078
 bigcommerce,110101,false,\N,1,1,0,0
 bigcommerce,110201,true,\N,1,2,0,0
 bigcommerce,110301,true,\N,1,4,0,0
