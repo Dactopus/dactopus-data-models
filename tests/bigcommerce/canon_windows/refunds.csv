@@ -1,0 +1,5 @@
+source_id,refund_id,order_id,in_sales_reports,refund_date,refund_time,refunded_amount
+bigcommerce,5001,1001,true,2026-07-03,2026-07-03 01:00:00+00:00,107.8
+bigcommerce,5002,1002,true,2026-07-22,2026-07-22 05:00:00+00:00,122.92
+bigcommerce,5003,1004,true,2026-07-12,2026-07-12 00:00:00+00:00,50
+bigcommerce,5004,1005,false,2026-07-07,2026-07-07 02:00:00+00:00,66

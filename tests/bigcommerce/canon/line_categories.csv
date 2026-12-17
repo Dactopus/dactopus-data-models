@@ -1,0 +1,32 @@
+source_id,line_id,in_sales_reports,category,category_path,is_direct,quantity,line_total,returned_quantity,returned_amount
+bigcommerce,100101,true,Clothing,Clothing,false,2,176,1,88
+bigcommerce,100101,true,Graphic,Clothing > T-Shirts > Graphic,true,2,176,1,88
+bigcommerce,100101,true,Sale,Sale,true,2,176,1,88
+bigcommerce,100101,true,T-Shirts,Clothing > T-Shirts,false,2,176,1,88
+bigcommerce,100102,true,Sale,Sale,true,1,44,0,0
+bigcommerce,100201,true,Sale,Sale,true,2,223.49,1,111.745
+bigcommerce,100301,true,Clothing,Clothing,false,4,80,0,0
+bigcommerce,100301,true,Graphic,Clothing > T-Shirts > Graphic,true,4,80,0,0
+bigcommerce,100301,true,Sale,Sale,true,4,80,0,0
+bigcommerce,100301,true,T-Shirts,Clothing > T-Shirts,false,4,80,0,0
+bigcommerce,100401,true,\N,\N,true,1,90,0,0
+bigcommerce,100501,false,Sale,Sale,true,1,50,1,50
+bigcommerce,100601,false,Clothing,Clothing,false,2,40,0,0
+bigcommerce,100601,false,Graphic,Clothing > T-Shirts > Graphic,true,2,40,0,0
+bigcommerce,100601,false,Sale,Sale,true,2,40,0,0
+bigcommerce,100601,false,T-Shirts,Clothing > T-Shirts,false,2,40,0,0
+bigcommerce,100701,true,\N,\N,true,3,30,0,0
+bigcommerce,100702,true,\N,\N,true,1,10,0,0
+bigcommerce,100801,true,Sale,Sale,true,5,35,0,0
+bigcommerce,101101,true,\N,\N,true,1,10,0,0
+bigcommerce,101201,true,\N,\N,true,2,20,0,0
+bigcommerce,101301,true,\N,\N,true,1,50,0,0
+bigcommerce,110101,false,\N,\N,true,1,1,0,0
+bigcommerce,110201,true,\N,\N,true,1,2,0,0
+bigcommerce,110301,true,\N,\N,true,1,4,0,0
+bigcommerce,110601,false,\N,\N,true,1,8,0,0
+bigcommerce,110701,false,\N,\N,true,1,16,0,0
+bigcommerce,110801,true,\N,\N,true,1,32,0,0
+bigcommerce,110901,true,\N,\N,true,1,64,0,0
+bigcommerce,111201,false,\N,\N,true,1,128,0,0
+bigcommerce,111301,false,\N,\N,true,1,256,0,0

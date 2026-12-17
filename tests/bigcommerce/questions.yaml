@@ -1,0 +1,489 @@
+# The questions the commerce model must answer over the package's fixture
+# (fixture.sql), and the rows of each answer, derived by hand. A case:
+# metrics, dimensions, filters and order (lists, left out when empty), limit,
+# and expected. window_cases are asked over the fixture with windows.sql. The
+# questions are asked in time_zone, the zone of the build.
+#
+# The orders the Orders report counts (in_sales_reports, statuses 2, 3, 8, 9,
+# 10, 11 and 14), in the latest version of each, archived orders and status 0
+# left out: 1001 (253), 1002 (255.84), 1003 (99), 1004 (110), 1007 (44),
+# 1008 (35, its latest version by date_modified and load), 1011 (10), 1012
+# (20), 1013 (55) and the guests 1102 (2), 1103 (4), 1108 (32) and 1109 (64):
+# 13 orders. Not counted, 9 more: 1005 (refunded whole, status 4), 1006
+# (cancelled), the guests 1101, 1106, 1107, 1112 and 1113 (Pending, Declined,
+# Awaiting Payment, Manual Verification Required, Disputed), 1114 (Cancelled)
+# and 1115 (Awaiting Payment). 1009 (archived) and 1100 (Incomplete) are in
+# no table: 22 orders in all.
+time_zone: Australia/Sydney
+cases:
+  # revenue = 253 + 255.84 + 99 + 110 + 44 + 35 + 10 + 20 + 55 = 881.84, and
+  # the four guests 2 + 4 + 32 + 64 = 102: 983.84 over 13 orders.
+  # refunded_amount: 1001's 107.80, 1002's 122.92 and 1004's USD 32.50 at
+  # 0.65 = 50 = 280.72, without 1005's 66 (not in the reports). net_revenue
+  # = 983.84 - 280.72 = 703.12: 1006, cancelled, has no event, neither a sale
+  # nor a reversal. refund_rate = 280.72 / 983.84.
+  # average_order_value = goods after discounts and without tax: subtotal
+  # 220 + 223.49 + 80 + 90 + 40 + 35 + 10 + 20 + 50 + 102 = 870.49 over 13.
+  # discount_amount: 1001's promotion and coupon 33 with tax = 30 without
+  # (33 x 250 / 275), 1002's 27.32 x 248.3273 / 273.16 = 24.83636636, 1003's
+  # 10 + 10 without tax already. shipping_amount 10 + 9.09 + 10 + 10 (1004's
+  # USD 6.50). tax_amount 23 + 23.26 + 9 + 10 + 4 + 5 = 74.26. buyer_count:
+  # customers 1, 2, 3, 5, 6, 8, 9 and 10; the guests have none.
+  # orders.refund_rate is 280.72 / 983.84 written out in full precision
+  # orders.average_order_value is 870.49 / 13 written out in full precision
+  - metrics: [orders.order_count, orders.revenue, orders.refunded_amount, sales_events.net_revenue,
+              orders.refund_rate, orders.average_order_value, orders.discount_amount,
+              orders.shipping_amount, orders.tax_amount, orders.buyer_count]
+    expected:
+      - {orders.order_count: 13, orders.revenue: 983.84, orders.refunded_amount: 280.72,
+         sales_events.net_revenue: 703.12, orders.refund_rate: 0.28533094812164583,
+         orders.average_order_value: 66.96076923076923, orders.discount_amount: 74.83636636,
+         orders.shipping_amount: 39.09, orders.tax_amount: 74.26, orders.buyer_count: 8}
+  # By month of the order in Sydney: June 1011 (13:59:59 UTC on June 30);
+  # July 1001, 1002, 1003, 1004, 1007, 1008, 1012 (14:00:00 UTC on June 30 is
+  # July 1 in Sydney) and 1013: 253 + 255.84 + 99 + 110 + 44 + 35 + 20 + 55 =
+  # 871.84, less the refunds 280.72 = 591.12; August the four guests, 102.
+  - metrics: [orders.order_count, orders.revenue, sales_events.net_revenue, orders.refunded_amount]
+    dimensions: [orders.order_month]
+    order: [orders.order_month]
+    expected:
+      - {order_month: "2026-06-01", orders.order_count: 1, orders.revenue: 10,
+         sales_events.net_revenue: 10, orders.refunded_amount: 0}
+      - {order_month: "2026-07-01", orders.order_count: 8, orders.revenue: 871.84,
+         sales_events.net_revenue: 591.12, orders.refunded_amount: 280.72}
+      - {order_month: "2026-08-01", orders.order_count: 4, orders.revenue: 102,
+         sales_events.net_revenue: 102, orders.refunded_amount: 0}
+  # Midnight in the package's zone: 1011 at 13:59:59 UTC is June 30 at
+  # 23:59:59 in Sydney, 1012 at 14:00:00 UTC is July 1 at 00:00:00. July 1
+  # also has 1001, placed at 12:00: 253 + 20.
+  - metrics: [orders.order_count, orders.revenue]
+    dimensions: [orders.order_date]
+    filters: ["orders.order_date >= DATE '2026-06-30'", "orders.order_date <= DATE '2026-07-01'"]
+    order: [orders.order_date]
+    expected:
+      - {order_date: "2026-06-30", orders.order_count: 1, orders.revenue: 10}
+      - {order_date: "2026-07-01", orders.order_count: 2, orders.revenue: 273}
+  # Every order is of one platform, the package's.
+  - metrics: [orders.order_count, orders.all_orders]
+    dimensions: [orders.platform]
+    expected:
+      - {platform: "bigcommerce", orders.order_count: 13, orders.all_orders: 22}
+  # All orders the package keeps, counted or not: 13 in the reports, 1005
+  # (66), 1006 (44) and the guests 1101, 1106, 1107, 1112, 1113, 1114 and
+  # 1115 (1 + 8 + 16 + 128 + 256 + 1024 + 2048) not: 66 + 44 + 3481 = 3591.
+  - metrics: [orders.all_orders, orders.all_orders_total]
+    dimensions: [orders.in_sales_reports]
+    order: [orders.in_sales_reports]
+    expected:
+      - {in_sales_reports: false, orders.all_orders: 9, orders.all_orders_total: 3591}
+      - {in_sales_reports: true, orders.all_orders: 13, orders.all_orders_total: 983.84}
+  # The cancelled orders are 1006 and the guest 1114: BigCommerce's reports
+  # leave them out.
+  - metrics: [orders.all_orders, orders.order_count]
+    filters: ["orders.is_cancelled = true"]
+    expected:
+      - {orders.all_orders: 2, orders.order_count: 0}
+  # The payment_status mapped to a payment state (orders.financial_status),
+  # the refund statuses first. paid (captured, or paid): 1003, 1006 (cancelled
+  # after it was paid), 1008, 1011, 1012, 1013 (paid) and the guests 1108
+  # and 1113; and, with no payment recorded (empty), by the status of a
+  # paid kind: 1007 (Completed), 1102 (Shipped) and 1103 (Partially
+  # Shipped). partially_refunded 1001, 1002, 1004 (status 14); refunded 1005
+  # (status 4). unpaid: the guests 1101 (additional action required), 1106
+  # (declined), 1107 (authorized), 1109 (capture pending), 1112 (held for
+  # review) and 1114 (Cancelled, nothing recorded). voided: the guest 1115
+  # (void).
+  - metrics: [orders.all_orders]
+    dimensions: [orders.financial_status]
+    order: [orders.financial_status]
+    expected:
+      - {financial_status: "paid", orders.all_orders: 11}
+      - {financial_status: "partially_refunded", orders.all_orders: 3}
+      - {financial_status: "refunded", orders.all_orders: 1}
+      - {financial_status: "unpaid", orders.all_orders: 6}
+      - {financial_status: "voided", orders.all_orders: 1}
+  # A cancelled order keeps its payment state: 1006 was paid, 1114 was not.
+  - metrics: [orders.all_orders]
+    dimensions: [orders.financial_status]
+    filters: ["orders.is_cancelled = true"]
+    order: [orders.financial_status]
+    expected:
+      - {financial_status: "paid", orders.all_orders: 1}
+      - {financial_status: "unpaid", orders.all_orders: 1}
+  # Cancelled orders have no sales events, neither the sale nor a reversal.
+  - metrics: [sales_events.net_revenue]
+    filters: ["orders.is_cancelled = true"]
+    expected:
+      - {sales_events.net_revenue: 0}
+  # Fulfilled: Completed 1007, 1008, 1011, 1012, 1013 and the guest 1102
+  # (Shipped); partially 1103 (Partially Shipped); the other 15 are not:
+  # Awaiting Fulfillment, Awaiting Pickup and Awaiting Shipment, refunded,
+  # cancelled and not paid.
+  - metrics: [orders.all_orders]
+    dimensions: [orders.fulfillment_status]
+    order: [orders.fulfillment_status]
+    expected:
+      - {fulfillment_status: "fulfilled", orders.all_orders: 6}
+      - {fulfillment_status: "partially_fulfilled", orders.all_orders: 1}
+      - {fulfillment_status: "unfulfilled", orders.all_orders: 15}
+  # The order source as BigCommerce names it (channel): 1002 and 1007 were
+  # entered by hand (manual), 1005 came from outside (external, not counted:
+  # a channel with no counted order has a row of 0).
+  - metrics: [orders.order_count, orders.revenue]
+    dimensions: [orders.channel]
+    order: [orders.channel]
+    expected:
+      - {channel: "external", orders.order_count: 0, orders.revenue: 0}
+      - {channel: "manual", orders.order_count: 2, orders.revenue: 299.84}
+      - {channel: "www", orders.order_count: 11, orders.revenue: 684}
+  # Order 1001, prices with tax: subtotal 275 before discounts, promotion
+  # 27.50 and coupon 5.50 (both with tax), shipping 11 with tax: total 253,
+  # tax 23, shipping 10 without tax, goods 253 - 10 - 23 = 220 (176 + 44);
+  # the discounts 33 with tax are 30 without (33 x 250 / 275). Refunded 107.80
+  # (1 Tee after its discounts, 96.80, and the shipping 11), net 145.20.
+  # 1002, the shape of the sandbox store's order 140: total 255.84, tax
+  # 23.26, shipping 9.09, goods 255.84 - 9.09 - 23.26 = 223.49 =
+  # 273.16 - 27.32 - 22.35, discount 27.32 x 248.3273 / 273.16 without
+  # tax, refunded 122.92. 1003, prices without tax: total 99, tax 9,
+  # shipping 10, goods 80 = 100 - 20, discounts 20 as they are. 1004, paid
+  # in USD at 0.65: USD 71.50 = 110, tax 6.50 / 0.65 = 10, shipping 6.50 /
+  # 0.65 = 10, goods 90, refunded USD 32.50 = 50. 1013, a store without
+  # Multi-Currency (no rate): amounts as they are, total 55, tax 5.
+  - metrics: [orders.revenue, orders.average_order_value, orders.discount_amount, orders.shipping_amount,
+              orders.tax_amount, orders.refunded_amount, sales_events.net_revenue]
+    dimensions: [orders.order_id]
+    filters: ["orders.order_id IN (1001, 1002, 1003, 1004, 1013)"]
+    order: [orders.order_id]
+    expected:
+      - {order_id: 1001, orders.revenue: 253, orders.average_order_value: 220, orders.discount_amount: 30,
+         orders.shipping_amount: 10, orders.tax_amount: 23, orders.refunded_amount: 107.8,
+         sales_events.net_revenue: 145.2}
+      - {order_id: 1002, orders.revenue: 255.84, orders.average_order_value: 223.49,
+         orders.discount_amount: 24.83636636, orders.shipping_amount: 9.09, orders.tax_amount: 23.26,
+         orders.refunded_amount: 122.92, sales_events.net_revenue: 132.92}
+      - {order_id: 1003, orders.revenue: 99, orders.average_order_value: 80, orders.discount_amount: 20,
+         orders.shipping_amount: 10, orders.tax_amount: 9, orders.refunded_amount: 0,
+         sales_events.net_revenue: 99}
+      - {order_id: 1004, orders.revenue: 110, orders.average_order_value: 90, orders.discount_amount: 0,
+         orders.shipping_amount: 10, orders.tax_amount: 10, orders.refunded_amount: 50,
+         sales_events.net_revenue: 60}
+      - {order_id: 1013, orders.revenue: 55, orders.average_order_value: 50, orders.discount_amount: 0,
+         orders.shipping_amount: 0, orders.tax_amount: 5, orders.refunded_amount: 0,
+         sales_events.net_revenue: 55}
+  # Currency: the store's, AUD, for every order, 1004's included (paid in USD).
+  - metrics: [orders.order_count, orders.revenue]
+    dimensions: [orders.currency]
+    expected:
+      - {currency: "AUD", orders.order_count: 13, orders.revenue: 983.84}
+  # The sales over time, by the day each event happened in Sydney: June 30
+  # 1011 10; July 1 1001 253 and 1012 20; July 3 the refund 5001 -107.80;
+  # July 5 1003 99;
+  # 1006, cancelled, has no day: not July 8, when it was placed, nor July 9,
+  # when it was cancelled (its Cancelled version is dated 03:00 UTC then).
+  - metrics: [sales_events.net_revenue]
+    dimensions: [sales_events.event_date]
+    filters: ["sales_events.event_date >= DATE '2026-06-30'", "sales_events.event_date <= DATE '2026-07-09'"]
+    order: [sales_events.event_date]
+    expected:
+      - {event_date: "2026-06-30", sales_events.net_revenue: 10}
+      - {event_date: "2026-07-01", sales_events.net_revenue: 273}
+      - {event_date: "2026-07-03", sales_events.net_revenue: -107.8}
+      - {event_date: "2026-07-05", sales_events.net_revenue: 99}
+  # The same sales by month of the event: the refunds are all July's.
+  - metrics: [sales_events.net_revenue]
+    dimensions: [sales_events.event_month]
+    order: [sales_events.event_month]
+    expected:
+      - {event_month: "2026-06-01", sales_events.net_revenue: 10}
+      - {event_month: "2026-07-01", sales_events.net_revenue: 591.12}
+      - {event_month: "2026-08-01", sales_events.net_revenue: 102}
+  # By kind: the 13 orders the reports count, 983.84; refunds 107.80 + 122.92
+  # + 50 (1005's 66 is not there, its order is not counted).
+  - metrics: [sales_events.net_revenue]
+    dimensions: [sales_events.event_type]
+    order: [sales_events.event_type]
+    expected:
+      - {event_type: "order", sales_events.net_revenue: 983.84}
+      - {event_type: "refund", sales_events.net_revenue: -280.72}
+  # Refunds by the date they were made, as the V3 refunds API dates them:
+  # 5001 on July 3, 5003 (USD 32.50 = 50, no items) on July 12 (UTC midnight,
+  # 10:00 in Sydney), 5002 on July 22; 5004 (July 7) belongs to the refunded
+  # 1005, not counted: a row of 0.
+  - metrics: [refunds.refund_count, refunds.refunds_total]
+    dimensions: [refunds.refund_date]
+    order: [refunds.refund_date]
+    expected:
+      - {refund_date: "2026-07-03", refunds.refund_count: 1, refunds.refunds_total: 107.8}
+      - {refund_date: "2026-07-07", refunds.refund_count: 0, refunds.refunds_total: 0}
+      - {refund_date: "2026-07-12", refunds.refund_count: 1, refunds.refunds_total: 50}
+      - {refund_date: "2026-07-22", refunds.refund_count: 1, refunds.refunds_total: 122.92}
+  # By the month of the order: 1001, 1002 and 1004 are July's.
+  - metrics: [refunds.refund_count, refunds.refunds_total]
+    dimensions: [orders.order_month]
+    order: [orders.order_month]
+    expected:
+      - {order_month: "2026-07-01", refunds.refund_count: 3, refunds.refunds_total: 280.72}
+  # The customer's orders in sequence of date_created, among the orders the
+  # reports count, those of a customer with an account: 1002 is customer
+  # 1's second (after 1001); 1006, cancelled, has no number and does not
+  # shift 1007, customer 5's first. First: 1001 253, 1003 99, 1004 110, 1007
+  # 44, 1008 35, 1011 10, 1012 20, 1013 55 = 626. None: the four guests.
+  - metrics: [orders.order_count, orders.revenue]
+    dimensions: [orders.customer_order_number]
+    order: [orders.customer_order_number]
+    expected:
+      - {customer_order_number: 1, orders.order_count: 8, orders.revenue: 626}
+      - {customer_order_number: 2, orders.order_count: 1, orders.revenue: 255.84}
+      - {customer_order_number: null, orders.order_count: 4, orders.revenue: 102}
+  - metrics: [orders.order_count]
+    dimensions: [orders.new_vs_repeat]
+    order: [orders.new_vs_repeat]
+    expected:
+      - {new_vs_repeat: "new", orders.order_count: 8}
+      - {new_vs_repeat: "repeat", orders.order_count: 1}
+      - {new_vs_repeat: null, orders.order_count: 4}
+  # Repeat orders over the orders that have a customer: 1 / 9. The days
+  # between 1001 (July 1) and 1002 (July 20), in Sydney dates: 19.
+  # orders.repeat_order_share is 1 / 9 written out in full precision
+  - metrics: [orders.repeat_order_share, orders.average_days_between_orders]
+    expected:
+      - {orders.repeat_order_share: 0.1111111111111111, orders.average_days_between_orders: 19}
+  # Items per order: the lines' 27 units over 13 orders: 1001 3, 1002 2, 1003
+  # 4, 1004 1, 1007 4 (3 caps and the engraving), 1008 5 (its latest
+  # version), 1011 1, 1012 2, 1013 1, the guests 4.
+  # orders.items_per_order is 27 / 13 written out in full precision
+  - metrics: [orders.items_per_order]
+    expected:
+      - {orders.items_per_order: 2.076923076923077}
+  # By shipping country: AU 1001, 1002, 1003, 1007, 1008, 1012 (its first
+  # address, the lowest id; the second is in New Zealand) and the guest 1102;
+  # US 1004; no address 1011, 1013 and the guests 1103, 1108, 1109. AU
+  # 253 + 255.84 + 99 + 44 + 35 + 20 + 2 = 708.84.
+  - metrics: [orders.order_count, orders.revenue]
+    dimensions: [orders.shipping_country]
+    order: [orders.shipping_country]
+    expected:
+      - {shipping_country: "AU", orders.order_count: 7, orders.revenue: 708.84}
+      - {shipping_country: "US", orders.order_count: 1, orders.revenue: 110}
+      - {shipping_country: null, orders.order_count: 5, orders.revenue: 165}
+  # The regions are the names as typed; 1004's billing is in California.
+  - metrics: [orders.order_count]
+    dimensions: [orders.billing_region]
+    filters: ["orders.billing_country = 'US'"]
+    expected:
+      - {billing_region: "California", orders.order_count: 1}
+  # Coupon codes: 1001 SAVE5, 1003 TEN (listed twice, counts once) and
+  # WELCOME. An order's whole discount counts under each of its codes: 1003's
+  # 20 under both. 1001's 30; promotions without a code (1002) are no row.
+  - metrics: [order_discount_codes.code_order_count, order_discount_codes.code_revenue,
+              order_discount_codes.code_discount_amount, order_discount_codes.code_buyer_count]
+    dimensions: [order_discount_codes.discount_code]
+    order: [order_discount_codes.discount_code]
+    expected:
+      - {discount_code: "SAVE5", order_discount_codes.code_order_count: 1, order_discount_codes.code_revenue: 253,
+         order_discount_codes.code_discount_amount: 30, order_discount_codes.code_buyer_count: 1}
+      - {discount_code: "TEN", order_discount_codes.code_order_count: 1, order_discount_codes.code_revenue: 99,
+         order_discount_codes.code_discount_amount: 20, order_discount_codes.code_buyer_count: 1}
+      - {discount_code: "WELCOME", order_discount_codes.code_order_count: 1, order_discount_codes.code_revenue: 99,
+         order_discount_codes.code_discount_amount: 20, order_discount_codes.code_buyer_count: 1}
+  # By the number of codes: 1001 one, 1003 two, the other 11 none.
+  - metrics: [orders.order_count]
+    dimensions: [orders.discount_code_count]
+    order: [orders.discount_code_count]
+    expected:
+      - {discount_code_count: 0, orders.order_count: 11}
+      - {discount_code_count: 1, orders.order_count: 1}
+      - {discount_code_count: 2, orders.order_count: 1}
+  # Lines of the 13 orders: 27 units ordered, 25 left after refunds (1001's
+  # Tee and 1002's Mug; 1005's Mug is of an order not counted). line_revenue
+  # is after discounts and without tax, 870.49 = the orders' goods. Returned:
+  # 1001's Tee 88 (1 of 2, 176 / 2) and 1002's Mug 111.745 (223.49 / 2).
+  # 1008's lines are those of its latest version, 5 Mugs, not the 9 of the
+  # copy loaded late nor the 4 of the version loaded earlier.
+  - metrics: [order_lines.items_sold, order_lines.items_net, order_lines.line_revenue,
+              order_lines.items_returned, order_lines.line_returned_amount, order_lines.line_net_revenue]
+    expected:
+      - {order_lines.items_sold: 27, order_lines.items_net: 25, order_lines.line_revenue: 870.49,
+         order_lines.items_returned: 2, order_lines.line_returned_amount: 199.745,
+         order_lines.line_net_revenue: 670.745}
+  # Units by SKU: CAP 1004 1 + 1007 3 + 1012 2 + the guests 4 = 10 (1009's
+  # is archived), MUG 1 + 2 + 5 = 8, TEE-G 2 + 4 = 6 (1006's are not counted).
+  - metrics: [order_lines.items_sold]
+    dimensions: [order_lines.sku]
+    order: ["order_lines.items_sold desc"]
+    limit: 3
+    expected:
+      - {sku: "CAP", order_lines.items_sold: 10}
+      - {sku: "MUG", order_lines.items_sold: 8}
+      - {sku: "TEE-G", order_lines.items_sold: 6}
+  # Categories, each line in every category of its product and above: Graphic
+  # Tee (Graphic and Sale; 176 + 80 = 256 over 6 units, 1 returned for 88),
+  # Mug (Sale; 44 + 223.49 + 35 = 302.49 over 8 units, 1 returned for
+  # 111.745). Clothing, T-Shirts and Graphic hold the Tee alone. Sale holds
+  # both: 14 units, 558.49. No category: Cap 10 units 242 (the guests'
+  # 102 included), Retired 1 and 10 (product deleted), Hidden 1 and 50 (its
+  # category is deleted) and the engraving 1 and 10 (no product): 13
+  # units, 312. 558.49 + 312 = 870.49 as line_revenue: the paths overlap
+  # and the tree rows are not added up.
+  - metrics: [line_categories.category_items_sold, line_categories.category_revenue,
+              line_categories.category_items_returned, line_categories.category_returned_amount,
+              line_categories.category_net_revenue]
+    dimensions: [line_categories.category_path]
+    order: [line_categories.category_path]
+    expected:
+      - {category_path: "Clothing", line_categories.category_items_sold: 0, line_categories.category_revenue: 0,
+         line_categories.category_items_returned: 0, line_categories.category_returned_amount: 0,
+         line_categories.category_net_revenue: 0}
+      - {category_path: "Clothing > T-Shirts", line_categories.category_items_sold: 0, line_categories.category_revenue: 0,
+         line_categories.category_items_returned: 0, line_categories.category_returned_amount: 0,
+         line_categories.category_net_revenue: 0}
+      - {category_path: "Clothing > T-Shirts > Graphic", line_categories.category_items_sold: 6,
+         line_categories.category_revenue: 256, line_categories.category_items_returned: 1,
+         line_categories.category_returned_amount: 88, line_categories.category_net_revenue: 168}
+      - {category_path: "Sale", line_categories.category_items_sold: 14, line_categories.category_revenue: 558.49,
+         line_categories.category_items_returned: 2, line_categories.category_returned_amount: 199.745,
+         line_categories.category_net_revenue: 358.745}
+      - {category_path: null, line_categories.category_items_sold: 13, line_categories.category_revenue: 312,
+         line_categories.category_items_returned: 0, line_categories.category_returned_amount: 0,
+         line_categories.category_net_revenue: 312}
+  - metrics: [line_categories.category_tree_items_sold, line_categories.category_tree_revenue,
+              line_categories.category_tree_items_returned, line_categories.category_tree_returned_amount,
+              line_categories.category_tree_net_revenue]
+    dimensions: [line_categories.category_path]
+    order: [line_categories.category_path]
+    expected:
+      - {category_path: "Clothing", line_categories.category_tree_items_sold: 6,
+         line_categories.category_tree_revenue: 256, line_categories.category_tree_items_returned: 1,
+         line_categories.category_tree_returned_amount: 88, line_categories.category_tree_net_revenue: 168}
+      - {category_path: "Clothing > T-Shirts", line_categories.category_tree_items_sold: 6,
+         line_categories.category_tree_revenue: 256, line_categories.category_tree_items_returned: 1,
+         line_categories.category_tree_returned_amount: 88, line_categories.category_tree_net_revenue: 168}
+      - {category_path: "Clothing > T-Shirts > Graphic", line_categories.category_tree_items_sold: 6,
+         line_categories.category_tree_revenue: 256, line_categories.category_tree_items_returned: 1,
+         line_categories.category_tree_returned_amount: 88, line_categories.category_tree_net_revenue: 168}
+      - {category_path: "Sale", line_categories.category_tree_items_sold: 14, line_categories.category_tree_revenue: 558.49,
+         line_categories.category_tree_items_returned: 2, line_categories.category_tree_returned_amount: 199.745,
+         line_categories.category_tree_net_revenue: 358.745}
+      - {category_path: null, line_categories.category_tree_items_sold: 13, line_categories.category_tree_revenue: 312,
+         line_categories.category_tree_items_returned: 0, line_categories.category_tree_returned_amount: 0,
+         line_categories.category_tree_net_revenue: 312}
+  # Brands: Acme has the Tee and the Mug, 6 + 8 = 14 units, 558.49; the
+  # rest has none (Cap, Retired, Hidden, whose brand is deleted, and the
+  # engraving).
+  - metrics: [line_brands.brand_items_sold, line_brands.brand_revenue, line_brands.brand_items_returned,
+              line_brands.brand_returned_amount, line_brands.brand_net_revenue]
+    dimensions: [line_brands.brand]
+    order: [line_brands.brand]
+    expected:
+      - {brand: "Acme", line_brands.brand_items_sold: 14, line_brands.brand_revenue: 558.49,
+         line_brands.brand_items_returned: 2, line_brands.brand_returned_amount: 199.745,
+         line_brands.brand_net_revenue: 358.745}
+      - {brand: null, line_brands.brand_items_sold: 13, line_brands.brand_revenue: 312,
+         line_brands.brand_items_returned: 0, line_brands.brand_returned_amount: 0,
+         line_brands.brand_net_revenue: 312}
+  # Products by status: Graphic Tee, Mug (its latest version, not "Mug
+  # (old)") and Cap (preorder) are active; Hidden is not shown, a draft;
+  # Retired is deleted and has no row.
+  - metrics: [products.product_count]
+    dimensions: [products.status]
+    order: [products.status]
+    expected:
+      - {status: "active", products.product_count: 3}
+      - {status: "draft", products.product_count: 1}
+  # The products of a category: the Tee in Graphic, T-Shirts and Clothing,
+  # the Tee and the Mug in Sale; Hidden's category is deleted.
+  - metrics: [product_categories.product_count, product_categories.category_tree_product_count]
+    dimensions: [product_categories.category_path]
+    order: [product_categories.category_path]
+    expected:
+      - {category_path: "Clothing", product_categories.product_count: 0,
+         product_categories.category_tree_product_count: 1}
+      - {category_path: "Clothing > T-Shirts", product_categories.product_count: 0,
+         product_categories.category_tree_product_count: 1}
+      - {category_path: "Clothing > T-Shirts > Graphic", product_categories.product_count: 1,
+         product_categories.category_tree_product_count: 1}
+      - {category_path: "Sale", product_categories.product_count: 2,
+         product_categories.category_tree_product_count: 2}
+  - metrics: [product_brands.product_count]
+    dimensions: [product_brands.brand]
+    expected:
+      - {brand: "Acme", product_brands.product_count: 2}
+  # Customers: 1 (1001, 1002), 2, 3, 5 (1007: 1006 is cancelled), 6, 8, 9
+  # and 10; the guests, 4 (1005, refunded whole) and 7 (1009, archived) have
+  # no row. By cohort: customer 8 on June 30, the others in July.
+  # net_amount: 278.12 (145.20 + 132.92) + 99 + 60 + 44 + 35 + 10 + 20 + 55
+  # = 601.12; average_customer_value 601.12 / 8 = 75.14.
+  - metrics: [customers.customer_count, customers.net_amount, customers.average_customer_value]
+    expected:
+      - {customers.customer_count: 8, customers.net_amount: 601.12, customers.average_customer_value: 75.14}
+  - metrics: [customers.customer_count]
+    dimensions: [customers.first_order_month]
+    order: [customers.first_order_month]
+    expected:
+      - {first_order_month: "2026-06-01", customers.customer_count: 1}
+      - {first_order_month: "2026-07-01", customers.customer_count: 7}
+  # Customer 1's orders are numbered 1 and 2; customer 5's first order, the
+  # counted 1007 on July 15, is the first order of their record.
+  - metrics: [customers.customer_count]
+    dimensions: [customers.number_of_orders]
+    order: [customers.number_of_orders]
+    expected:
+      - {number_of_orders: 1, customers.customer_count: 7}
+      - {number_of_orders: 2, customers.customer_count: 1}
+  # Customer 5, whose first order was cancelled, has their first order on July 15.
+  - metrics: [customers.customer_count]
+    dimensions: [customers.first_order_date]
+    filters: ["customers.customer_id = 5"]
+    expected:
+      - {first_order_date: "2026-07-15", customers.customer_count: 1}
+window_cases:
+  # Retention windows, asked with --windows over a database of their own:
+  # the fixture and tests/bigcommerce/windows.sql loaded at once, with no row
+  # loaded now. A window is over when its last day, the first order's date
+  # + N, ended before the day of the last load of orders: 2110's, at 15:00
+  # UTC on August 10, which is August 11 at 01:00 in Sydney. The second order
+  # counts by the days between the orders' Sydney dates
+  # (orders.days_since_previous_order), up to N included.
+  #   11  first July 1, 2025, second 335 days later (June 1, 2026): 30, 60,
+  #       90 no; 365 over (July 1, 2026), yes
+  #   12  first August 9, 2025, alone: all four over, no (365 ended August 9)
+  #   13  first August 10, 2025 (12:00 in Sydney), alone: 365 ended August
+  #       10, before the last load's August 11: no (empty by a UTC clock,
+  #       which says August 10)
+  #   14  first August 11, 2025, alone: 365 ends on the day of the last
+  #       load, empty
+  #   15  first May 1, 2026, second 90 days later (July 30); the cancelled
+  #       order 2107 between is none: 30, 60 no; 90 over (July 30), yes; 365
+  #       empty
+  #   16  first June 1, 2026, second 44 days later: 30 no; 60 (July 31) yes;
+  #       90 (August 30) empty
+  # Customers 1 to 10 of the fixture are in the same table; their rows are
+  # left out of the cases below by their ids.
+  - metrics: [customers.customer_count]
+    dimensions: [customers.customer_id, customers.second_order_within_30_days,
+                 customers.second_order_within_60_days, customers.second_order_within_90_days,
+                 customers.second_order_within_365_days]
+    filters: ["customers.customer_id >= 11"]
+    order: [customers.customer_id]
+    expected:
+      - {customer_id: 11, second_order_within_30_days: 0, second_order_within_60_days: 0,
+         second_order_within_90_days: 0, second_order_within_365_days: 1, customers.customer_count: 1}
+      - {customer_id: 12, second_order_within_30_days: 0, second_order_within_60_days: 0,
+         second_order_within_90_days: 0, second_order_within_365_days: 0, customers.customer_count: 1}
+      - {customer_id: 13, second_order_within_30_days: 0, second_order_within_60_days: 0,
+         second_order_within_90_days: 0, second_order_within_365_days: 0, customers.customer_count: 1}
+      - {customer_id: 14, second_order_within_30_days: 0, second_order_within_60_days: 0,
+         second_order_within_90_days: 0, second_order_within_365_days: null, customers.customer_count: 1}
+      - {customer_id: 15, second_order_within_30_days: 0, second_order_within_60_days: 0,
+         second_order_within_90_days: 1, second_order_within_365_days: null, customers.customer_count: 1}
+      - {customer_id: 16, second_order_within_30_days: 0, second_order_within_60_days: 1,
+         second_order_within_90_days: null, second_order_within_365_days: null, customers.customer_count: 1}
+  # Rates among the customers 11 to 16 whose window is over: 30 days 0 of 6;
+  # 60 days 1 of 6 (16); 90 days 1 of 5 (15 of 11 to 15); 365 days 1 of 3
+  # (11 of 11, 12 and 13).
+  - metrics: [customers.second_order_rate_30_days, customers.second_order_rate_60_days,
+              customers.second_order_rate_90_days, customers.second_order_rate_365_days]
+    filters: ["customers.customer_id >= 11"]
+    expected:
+      - {customers.second_order_rate_30_days: 0, customers.second_order_rate_60_days: 0.16666666666666666,
+         customers.second_order_rate_90_days: 0.2, customers.second_order_rate_365_days: 0.3333333333333333}

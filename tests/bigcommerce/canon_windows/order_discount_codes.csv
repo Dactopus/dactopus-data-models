@@ -1,0 +1,4 @@
+source_id,order_id,discount_code,in_sales_reports,customer_id,total,discount_total
+bigcommerce,1001,SAVE5,true,1,253,30
+bigcommerce,1003,TEN,true,2,99,20
+bigcommerce,1003,WELCOME,true,2,99,20
