@@ -6,13 +6,15 @@ or network, the time zones, and the unions that add up several of them.
 Each package's own variables and loading recipe are in its README
 ([GA4](../sources/ga4/README.md), [Shopify](../sources/shopify/README.md),
 [WooCommerce](../sources/woocommerce/README.md),
+[BigCommerce](../sources/bigcommerce/README.md),
 [Sensor.Community](../sources/sensor_community/README.md)).
 
 ## Use in your dbt project
 
 Add the packages you need to your project's `packages.yml`, pinned to a
 release tag: GA4 and your store's package, here Shopify (for
-WooCommerce, `subdirectory: sources/woocommerce`; for Sensor.Community,
+WooCommerce, `subdirectory: sources/woocommerce`; for BigCommerce,
+`subdirectory: sources/bigcommerce`; for Sensor.Community,
 `sources/sensor_community`):
 
 ```yaml
@@ -25,8 +27,8 @@ packages:
     subdirectory: sources/shopify
 ```
 
-The Shopify and WooCommerce packages write the same tables, so a project
-installs one of them: with both, dbt stops before building anything. A
+The Shopify, WooCommerce and BigCommerce packages write the same tables,
+so a project installs one of them: with two or more, dbt stops before building anything. A
 business with a store on each builds them into separate target
 databases, as for [several stores](#several-stores-properties-or-networks).
 
@@ -40,6 +42,7 @@ database a variable names:
 | GA4 | `events`, `sessions`, `purchases` | `events` (`ga4_raw`) |
 | Shopify | `orders`, `order_lines`, `refunds`, `sales_events`, `customers`, `order_discount_codes`, `products` and the tables of categories and brands | five tables (`shopify_raw`) |
 | WooCommerce | the same tables as Shopify | eleven tables (`woocommerce_raw`) |
+| BigCommerce | the same tables as Shopify | nine tables (`bigcommerce_raw`) |
 | Sensor.Community | `readings`, `devices_archive` and the view `devices` | `locations`, `readings` (`sensor_community_raw`) |
 
 Name other databases, and set the store's time zone: without it, every
@@ -90,7 +93,7 @@ for a tool that deploys the packages:
   it counts by and the time column that date is the day of.
 
 A package's days are in the zone of the variable with the role
-`time_zone` (Shopify, WooCommerce), in the `zone` the package fixes
+`time_zone` (Shopify, WooCommerce, BigCommerce), in the `zone` the package fixes
 (Sensor.Community: UTC), or in the source's own zone, which only the
 deployment knows (GA4: neither key). `uv run
 tests/check_deployment.py sources/shopify --time-zone <zone>` counts the
@@ -139,8 +142,8 @@ ClickHouse adapter (beta) cannot read ClickHouse's default ZSTD
 responses.
 
 Serve the commerce and GA4 models in the time zone their dates were
-built in: `--time-zone` with the value of `shopify_timezone` or
-`woocommerce_timezone`, and for GA4 the property's time zone, in which
+built in: `--time-zone` with the value of `shopify_timezone`,
+`woocommerce_timezone` or `bigcommerce_timezone`, and for GA4 the property's time zone, in which
 the export writes `event_date` ([export
 schema](https://support.google.com/analytics/answer/7029846)). "Today"
 (`CURRENT_DATE`) is then the date there, and so is a time written
@@ -183,7 +186,7 @@ after your project's name (`my_project` here):
 ```yaml
 dispatch:
   - macro_namespace: dbt
-    search_order: [my_project, dactopus_ga4, dactopus_shopify, dactopus_woocommerce, dactopus_sensor_community, dbt]
+    search_order: [my_project, dactopus_ga4, dactopus_shopify, dactopus_woocommerce, dactopus_bigcommerce, dactopus_sensor_community, dbt]
 ```
 
 Freshness then reports the same ages as on dbt v1.
@@ -198,7 +201,7 @@ table prefix. A union then adds up their tables for one domain:
 `unions/commerce`, `unions/web_analytics` and `unions/iot` are dbt
 projects that write, to a database of their own, a view of each table
 the domain's Ossie model reads, `UNION ALL` over the databases a
-variable lists. A commerce union takes Shopify and WooCommerce stores
+variable lists. A commerce union takes Shopify, WooCommerce and BigCommerce stores
 alike.
 
 ```bash

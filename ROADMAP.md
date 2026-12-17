@@ -96,4 +96,4 @@ change data capture (CDC), as a WooCommerce store's does
 ([sources/woocommerce](sources/woocommerce/README.md)). Open: whether
 Magento's order tables, copied this way, give the numbers of Magento's
 own reports; and demand, since the stores the library is built for today
-run Shopify or WooCommerce.
+run Shopify, WooCommerce or BigCommerce.

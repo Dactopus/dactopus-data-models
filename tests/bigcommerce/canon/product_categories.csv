@@ -1,0 +1,6 @@
+source_id,product_id,category,category_path,is_direct
+bigcommerce,101,Clothing,Clothing,false
+bigcommerce,101,Graphic,Clothing > T-Shirts > Graphic,true
+bigcommerce,101,Sale,Sale,true
+bigcommerce,101,T-Shirts,Clothing > T-Shirts,false
+bigcommerce,102,Sale,Sale,true

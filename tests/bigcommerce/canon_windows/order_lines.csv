@@ -1,0 +1,34 @@
+source_id,line_id,order_id,in_sales_reports,product_id,variant_id,sku,title,quantity,current_quantity,line_total,returned_quantity,returned_amount
+bigcommerce,100101,1001,true,101,1011,TEE-G,Graphic Tee,2,1,176,1,88
+bigcommerce,100102,1001,true,102,1021,MUG,Mug,1,1,44,0,0
+bigcommerce,100201,1002,true,102,1021,MUG,Mug,2,1,223.49,1,111.745
+bigcommerce,100301,1003,true,101,1011,TEE-G,Graphic Tee,4,4,80,0,0
+bigcommerce,100401,1004,true,103,1031,CAP,Cap,1,1,90,0,0
+bigcommerce,100501,1005,false,102,1021,MUG,Mug,1,0,50,1,50
+bigcommerce,100601,1006,false,101,1011,TEE-G,Graphic Tee,2,2,40,0,0
+bigcommerce,100701,1007,true,103,1031,CAP,Cap,3,3,30,0,0
+bigcommerce,100702,1007,true,\N,\N,\N,Engraving,1,1,10,0,0
+bigcommerce,100801,1008,true,102,1021,MUG,Mug,5,5,35,0,0
+bigcommerce,101101,1011,true,104,1041,RETIRED,Retired,1,1,10,0,0
+bigcommerce,101201,1012,true,103,1031,CAP,Cap,2,2,20,0,0
+bigcommerce,101301,1013,true,105,1051,HIDDEN,Hidden,1,1,50,0,0
+bigcommerce,101401,1014,false,103,1031,CAP,Cap,1,0,99.99923078,1,99.99923078
+bigcommerce,110101,1101,false,103,1031,CAP,Cap,1,1,1,0,0
+bigcommerce,110201,1102,true,103,1031,CAP,Cap,1,1,2,0,0
+bigcommerce,110301,1103,true,103,1031,CAP,Cap,1,1,4,0,0
+bigcommerce,110601,1106,false,103,1031,CAP,Cap,1,1,8,0,0
+bigcommerce,110701,1107,false,103,1031,CAP,Cap,1,1,16,0,0
+bigcommerce,110801,1108,true,103,1031,CAP,Cap,1,1,32,0,0
+bigcommerce,110901,1109,true,103,1031,CAP,Cap,1,1,64,0,0
+bigcommerce,111201,1112,false,103,1031,CAP,Cap,1,1,128,0,0
+bigcommerce,111301,1113,false,103,1031,CAP,Cap,1,1,256,0,0
+bigcommerce,210101,2101,true,103,1031,CAP,Cap,1,1,60,0,0
+bigcommerce,210201,2102,true,103,1031,CAP,Cap,1,1,60,0,0
+bigcommerce,210301,2103,true,103,1031,CAP,Cap,1,1,60,0,0
+bigcommerce,210401,2104,true,103,1031,CAP,Cap,1,1,60,0,0
+bigcommerce,210501,2105,true,103,1031,CAP,Cap,1,1,60,0,0
+bigcommerce,210601,2106,true,103,1031,CAP,Cap,1,1,60,0,0
+bigcommerce,210701,2107,false,103,1031,CAP,Cap,1,1,60,0,0
+bigcommerce,210801,2108,true,103,1031,CAP,Cap,1,1,60,0,0
+bigcommerce,210901,2109,true,103,1031,CAP,Cap,1,1,60,0,0
+bigcommerce,211001,2110,true,103,1031,CAP,Cap,1,1,60,0,0

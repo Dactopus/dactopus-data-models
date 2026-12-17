@@ -1,0 +1,15 @@
+source_id,customer_id,first_order_date,last_order_date,number_of_orders,net_total,second_order_within_30_days,second_order_within_60_days,second_order_within_90_days,second_order_within_365_days
+bigcommerce,1,2026-07-01,2026-07-20,2,278.12,true,\N,\N,\N
+bigcommerce,2,2026-07-05,2026-07-05,1,99,false,\N,\N,\N
+bigcommerce,3,2026-07-10,2026-07-10,1,60,false,\N,\N,\N
+bigcommerce,5,2026-07-15,2026-07-15,1,44,\N,\N,\N,\N
+bigcommerce,6,2026-07-18,2026-07-18,1,35,\N,\N,\N,\N
+bigcommerce,8,2026-06-30,2026-06-30,1,10,false,\N,\N,\N
+bigcommerce,9,2026-07-01,2026-07-01,1,20,false,\N,\N,\N
+bigcommerce,10,2026-07-25,2026-07-25,1,55,\N,\N,\N,\N
+bigcommerce,11,2025-07-01,2026-06-01,2,120,false,false,false,true
+bigcommerce,12,2025-08-09,2025-08-09,1,60,false,false,false,false
+bigcommerce,13,2025-08-10,2025-08-10,1,60,false,false,false,false
+bigcommerce,14,2025-08-11,2025-08-11,1,60,false,false,false,\N
+bigcommerce,15,2026-05-01,2026-07-30,2,120,false,false,true,\N
+bigcommerce,16,2026-06-01,2026-07-15,2,120,false,true,\N,\N

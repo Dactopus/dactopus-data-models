@@ -1,0 +1,5 @@
+source_id,product_id,title,status,last_sold_date
+bigcommerce,101,Graphic Tee,active,2026-07-05
+bigcommerce,102,Mug,active,2026-07-20
+bigcommerce,103,Cap,active,2026-08-08
+bigcommerce,105,Hidden,draft,2026-07-25

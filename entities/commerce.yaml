@@ -7,7 +7,7 @@ description: >
   store's customers, with their first and last orders; and the store's
   catalogue of products, with their categories and brands. Built
   from the store's own data by the source package of its platform, such
-  as a Shopify or WooCommerce package.
+  as a Shopify, WooCommerce or BigCommerce package.
 ai_context:
   instructions: >
     Amounts are in the store's currency, one per store (orders.currency):
@@ -89,7 +89,8 @@ datasets:
           entered by staff, the date it was placed, not the date it was
           recorded. WooCommerce: the date its report settings name, the date
           of payment by default; an order without that date yet has the date
-          it was placed, and moves when it gets one. In an answer, call it
+          it was placed, and moves when it gets one. BigCommerce: the date it
+          was placed. In an answer, call it
           the order date, not the date placed.
         datatype: Date
         dimension: {is_time: true}
@@ -117,8 +118,8 @@ datasets:
         expression: {sql: "DATE_TRUNC('month', order_date)"}
         description: >
           First day of the month of order_date, the date the store's
-          reports date the order by: the month placed at Shopify, the month
-          paid by default at WooCommerce.
+          reports date the order by: the month placed at Shopify and BigCommerce,
+          the month paid by default at WooCommerce.
         datatype: Date
         dimension: {is_time: true}
         ai_context:
@@ -126,7 +127,7 @@ datasets:
       - name: order_time
         expression: {sql: order_time}
         description: >
-          Time of order_date, UTC: when the order was placed (Shopify), or
+          Time of order_date, UTC: when the order was placed (Shopify, BigCommerce), or
           when it was paid, completed or placed, whichever the store's
           reports date it by (WooCommerce).
         datatype: DateTimeTz
@@ -143,6 +144,12 @@ datasets:
           A cancelled unpaid order stays unpaid (Shopify keeps it pending),
           and a cancelled paid order stays paid; is_cancelled tells them
           apart. An order paid on delivery is unpaid until delivered.
+          BigCommerce: the order's payment status (captured and paid are
+          paid, authorized and the pending, declined and held kinds unpaid,
+          void voided), with Refunded and Partially Refunded taken from the
+          order's status; where none was recorded, as on an order made by
+          hand, the status decides (shipped, completed or awaiting
+          fulfillment is paid, pending, awaiting payment or cancelled unpaid).
         datatype: String
         dimension: {is_time: false}
         ai_context:
@@ -155,7 +162,10 @@ datasets:
           partially_fulfilled, or fulfilled (everything sent). An
           order of downloads only can stay unfulfilled; the source
           decides. WooCommerce has no partial shipping: a completed
-          order is fulfilled. An order cancelled or refunded whole
+          order is fulfilled. BigCommerce: Shipped and Completed are
+          fulfilled, Partially Shipped partially_fulfilled, and every other
+          status, Awaiting Pickup, Awaiting Shipment and Refunded among
+          them, unfulfilled. An order cancelled or refunded whole
           before shipping is unfulfilled too: for orders still waiting
           to ship, filter is_cancelled = false and leave out
           financial_status refunded and voided.
@@ -170,7 +180,9 @@ datasets:
           order when it was placed and take it back when it was cancelled: it
           stays in orders.revenue and in orders.order_count, and
           sales_events.net_revenue leaves it out. WooCommerce's reports leave
-          cancelled orders out by default (in_sales_reports).
+          cancelled orders out by default (in_sales_reports). So do
+          BigCommerce's, and its package treats them as WooCommerce's does,
+          not as Shopify's: a cancelled order has no sales_events.
         datatype: Boolean
         dimension: {is_time: false}
         ai_context:
@@ -184,6 +196,12 @@ datasets:
           settings exclude (pending, cancelled and failed by default) and
           orders without the date they go by (the date of payment by default,
           so unpaid orders too); the package repeats the store's settings.
+          BigCommerce's Orders report counts an order by its current
+          status: Shipped, Partially Shipped, Awaiting Pickup, Awaiting
+          Shipment, Completed, Awaiting Fulfillment and Partially Refunded;
+          it leaves out pending, awaiting payment, declined, cancelled,
+          refunded and disputed orders, and orders to verify. An archived
+          order and an abandoned checkout are in no table of the model.
         datatype: Boolean
         dimension: {is_time: false}
         ai_context:
@@ -195,7 +213,8 @@ datasets:
           checkout, a point of sale, staff, an app or an import. Values are
           the source's own, such as web or pos, and can be an app's name or
           number (Shopify), or checkout, store-api (the block checkout),
-          admin or rest-api (WooCommerce).
+          admin or rest-api (WooCommerce), or www, manual
+          or external (BigCommerce's order source).
         datatype: String
         dimension: {is_time: false}
         ai_context:
@@ -212,12 +231,12 @@ datasets:
       - name: platform
         expression: {sql: platform}
         description: >
-          Platform of the store the order comes from, shopify or
-          woocommerce: one per store.
+          Platform of the store the order comes from, shopify, woocommerce
+          or bigcommerce: one per store.
         datatype: String
         dimension: {is_time: false}
         ai_context:
-          synonyms: [store platform, ecommerce platform, Shopify, WooCommerce]
+          synonyms: [store platform, ecommerce platform, Shopify, WooCommerce, BigCommerce]
       - name: shipping_country
         expression: {sql: shipping_country}
         description: >
@@ -233,7 +252,8 @@ datasets:
         expression: {sql: shipping_region}
         description: >
           State or province of the shipping address, as the store's code for
-          it (NY, ON). Empty when the address has none.
+          it (NY, ON); BigCommerce's is the name as typed (New South Wales).
+          Empty when the address has none.
         datatype: String
         dimension: {is_time: false}
         ai_context:
@@ -267,7 +287,8 @@ datasets:
         expression: {sql: billing_region}
         description: >
           State or province of the billing address, as the store's code for
-          it (NY, ON). Empty when the address has none.
+          it (NY, ON); BigCommerce's is the name as typed (New South Wales).
+          Empty when the address has none.
         datatype: String
         dimension: {is_time: false}
         ai_context:
@@ -296,7 +317,8 @@ datasets:
           in any letter case (the smallest such account where there are
           several), else the guest, one per email, numbered by the smallest
           id of their orders with a minus sign (-112); a guest's order
-          without an email is a customer of its own. It identifies the
+          without an email is a customer of its own. BigCommerce: the
+          customer's account; empty for a guest checkout. It identifies the
           customer and is not an order number.
         datatype: Integer
         dimension: {is_time: false}
@@ -312,7 +334,10 @@ datasets:
           but those its report settings exclude, cancelled, pending and
           failed by default: an order on hold, awaiting payment, has its
           number, and an excluded one has none and does not shift the
-          others. Empty for an order without a customer.
+          others. BigCommerce numbers the orders its sales reports count
+          (in_sales_reports) of customers with an account: a cancelled,
+          unpaid or refunded order has none, and does not shift the others.
+          Empty for an order without a customer.
         datatype: Integer
         dimension: {is_time: false}
         ai_context:
@@ -333,7 +358,8 @@ datasets:
           dates placed in the store's time zone: an order the next day is 1,
           however few hours apart. Counted between the orders
           customer_order_number numbers, so at Shopify from a cancelled
-          order too, and at WooCommerce by the date placed, not paid. Empty
+          order too, and at WooCommerce and BigCommerce by the date placed, not paid.
+          Empty
           on a customer's first order and where customer_order_number is.
           For the time to a second order, filter by
           orders.customer_order_number = 2.
@@ -394,7 +420,8 @@ datasets:
           total less shipping_total, tax_total and duties, whether or not the
           store's prices include tax. Shopify's additional fees are not in
           it. WooCommerce's order fees, a charge or a discount on the whole
-          order, are, as in its reports' net sales.
+          order, are, as in its reports' net sales. So are BigCommerce's
+          handling and gift-wrapping fees.
         datatype: Decimal
         ai_context:
           synonyms: [goods total, merchandise total]
@@ -403,7 +430,8 @@ datasets:
         description: >
           Discounts on the goods, without tax, a share of discounts on the
           whole order included. A shipping discount is not in it;
-          shipping_total is already after it.
+          shipping_total is already after it. BigCommerce: its coupon and
+          promotion discounts, with the tax taken out where prices include it.
         datatype: Decimal
         ai_context:
           synonyms: [discounts, markdowns]
@@ -451,7 +479,9 @@ datasets:
         description: >
           Number of orders the store's reports count (orders.in_sales_reports):
           at Shopify every order, cancelled and unpaid ones included; at
-          WooCommerce, by default, paid orders not cancelled or failed. Filter
+          WooCommerce, by default, paid orders not cancelled or failed; at
+          BigCommerce the orders in the statuses its Orders report counts.
+          Filter
           by orders.is_cancelled or orders.financial_status to narrow it. For
           orders the reports leave out, such as orders awaiting payment, use
           orders.all_orders.
@@ -462,8 +492,8 @@ datasets:
         expression: {sql: COUNT(*)}
         description: >
           Number of orders of every kind, the ones the store's reports leave
-          out included: orders awaiting payment, failed, and at WooCommerce
-          cancelled. Use it for questions about those orders, such as how many
+          out included: orders awaiting payment, failed, and at WooCommerce and
+          BigCommerce cancelled. Use it for questions about those orders, such as how many
           wait for payment (filter by orders.financial_status = 'unpaid'); for
           the number of orders as the store reports it, use
           orders.order_count. The two are the same at Shopify.
@@ -503,7 +533,9 @@ datasets:
           they were made, use refunds.refunds_total. Not the "sales reversals"
           (formerly "returns") of store reports, which are without tax and
           count a cancelled unpaid order as value removed;
-          sales_events.net_revenue already leaves that order out.
+          sales_events.net_revenue already leaves that order out. At
+          BigCommerce it leaves out the orders refunded in full, which the
+          reports do not count; orders.refunded_total of each order has them.
         datatype: Decimal
         ai_context:
           synonyms: [refunded on orders, returns of these orders]
@@ -512,7 +544,9 @@ datasets:
         description: >
           Share of revenue paid back, from 0 to 1: orders.refunded_amount over
           orders.revenue, cancelled orders in both where the store's reports
-          count them.
+          count them. At BigCommerce it leaves out the orders refunded in
+          full, which the reports do not count; orders.refunded_total of each
+          order has them.
         datatype: Float
         ai_context:
           synonyms: [return rate, refund share, refund percentage]
@@ -522,9 +556,11 @@ datasets:
           Goods after discounts per order (orders.subtotal over
           orders.order_count): without shipping, tax and import duties, before
           refunds, over the orders the store's reports count: at Shopify
-          cancelled and unpaid ones included, at WooCommerce by default
-          neither. This is how both Shopify and WooCommerce Analytics define
-          it, so it matches the store's dashboard. It is not orders.revenue
+          cancelled and unpaid ones included, at WooCommerce by default and at
+          BigCommerce neither. This is how both Shopify and WooCommerce Analytics define
+          it, so it matches the store's dashboard there; BigCommerce's report
+          divides orders.revenue by orders.order_count, so this does not
+          match it. It is not orders.revenue
           over orders.order_count, which would add shipping and tax. Filter by
           orders.is_cancelled = false to leave cancelled orders out. Filtered
           by a category (line_categories), it is the average of the orders with
@@ -611,7 +647,9 @@ datasets:
     description: >
       One row per customer with an order the store's report of new and
       returning customers counts (orders.customer_order_number): at Shopify
-      any order but a test one, cancelled ones included; at WooCommerce any
+      any order but a test one, cancelled ones included; at BigCommerce the
+      orders its sales reports count (orders.in_sales_reports) of a customer
+      with an account, a guest has no row; at WooCommerce any
       status but those the report settings exclude (by default pending,
       cancelled and failed), orders on hold included, paid or not, whether
       or not the sales reports count them (orders.in_sales_reports). A
@@ -641,7 +679,7 @@ datasets:
         expression: {sql: customer_id}
         description: >
           The customer, as orders.customer_id names them: a Shopify customer
-          record, a WooCommerce account, or a WooCommerce guest by email,
+          record, a BigCommerce account, a WooCommerce account, or a WooCommerce guest by email,
           with a minus sign. It identifies the customer; the model holds no
           name or email.
         datatype: Integer
@@ -699,7 +737,10 @@ datasets:
           added up, as Shopify's sales report by customer (total sales) and
           WooCommerce Analytics' Customers report (total spend) count it.
           Not Shopify's amount spent on the customer's page, which counts
-          the orders as placed. At WooCommerce an order on hold counts, as
+          the orders as placed. BigCommerce's Customers report (total
+          spent) counts the orders whole, before refunds and over all time,
+          so it can exceed net_total for a customer with a partly refunded
+          order. At WooCommerce an order on hold counts, as
           in the Customers report, though sales_events.net_revenue leaves it
           out: the customers' net_total can add up to more than net revenue.
         datatype: Decimal
@@ -910,8 +951,8 @@ datasets:
         expression: {sql: product_id}
         description: >
           The store's product (products.product_id). Empty for an item added
-          by hand that is not a product in the catalogue. At WooCommerce a
-          product deleted later keeps its id here.
+          by hand that is not a product in the catalogue. At WooCommerce and
+          BigCommerce a product deleted later keeps its id here.
         datatype: Integer
         dimension: {is_time: false}
         ai_context:
@@ -931,7 +972,7 @@ datasets:
           Stock keeping unit of the variant sold, the store's own code.
           Empty when the store gave the variant none or, at WooCommerce,
           when the product has since been deleted; the model does not say
-          which. Shopify keeps the SKU on the order as it was. WooCommerce
+          which. Shopify and BigCommerce keep the SKU on the order as it was. WooCommerce
           keeps none on the order: this is the product's current SKU (the
           variation's own, else its product's).
         datatype: String
@@ -963,8 +1004,8 @@ datasets:
           Amount of the line as ordered, before refunds: after all its
           discounts, a share of order-wide discounts included, and without
           tax. The lines of an order add up to its subtotal, but for
-          WooCommerce's order fees and, where prices include tax, a cent of
-          rounding.
+          WooCommerce's order fees, BigCommerce's handling and wrapping fees
+          and, where prices include tax, a cent of rounding.
         datatype: Decimal
         ai_context:
           synonyms: [line amount, item revenue]
@@ -975,7 +1016,7 @@ datasets:
           were made: a return belongs to the order, not to the day of the
           refund. At Shopify a cancelled order's lines are taken back too,
           paid or not, as Shopify records a cancel as a refund; at
-          WooCommerce only a refund takes them back. A refund of an amount
+          WooCommerce and BigCommerce only a refund takes them back. A refund of an amount
           alone takes back no units.
         datatype: Integer
         ai_context:
@@ -1057,7 +1098,7 @@ datasets:
     description: >
       One row for each line of goods (order_lines) and each category of its
       product, with the line's units and amounts. A line counts in every
-      category of its product (a WooCommerce product can have several) and
+      category of its product (a WooCommerce or BigCommerce product can have several) and
       in every category above them: a product in T-Shirts, under Clothing,
       has a row for each. A line whose product has no category or has been
       deleted, or an item added by hand, has one row without a category;
@@ -1108,7 +1149,7 @@ datasets:
         description: >
           Name of the category as the store's owner gave it: at Shopify the
           product type (the "Type" the store's reports group by), at
-          WooCommerce a product category. Two WooCommerce categories under
+          WooCommerce and BigCommerce a product category. Two categories under
           different parents can share a name (Accessories under Clothing and
           under Kitchen); group by category_path to tell them apart. Empty
           for a line without a category.
@@ -1314,7 +1355,8 @@ datasets:
     description: >
       One row for each line of goods (order_lines) and each brand of its
       product, with the line's units and amounts. A WooCommerce product can
-      have several brands, and its line counts in each. A line whose
+      have several brands, and its line counts in each; a BigCommerce
+      product has one. A line whose
       product has no brand or has been deleted, or an item added by hand,
       has one row without a brand; at WooCommerce a product in the trash
       keeps its brands. Brands are the product's current ones. Its metrics
@@ -1357,7 +1399,7 @@ datasets:
           The product's brand as it is now. At Shopify it is the product's
           vendor, "the manufacturer, wholesaler, or other vendor", as the
           store's reports group by it: it can be a supplier or the store's
-          own name. At WooCommerce it is a product brand. Empty for a line
+          own name. At WooCommerce and BigCommerce it is a product brand. Empty for a line
           without a brand.
         datatype: String
         dimension: {is_time: false}
@@ -1474,8 +1516,9 @@ datasets:
         expression: {sql: discount_code}
         description: >
           The discount code as the store recorded it on the order: a
-          discount code at Shopify, a coupon code at WooCommerce, which
-          keeps coupon codes in lower case. A discount staff typed into a
+          discount code at Shopify, a coupon code at WooCommerce and at
+          BigCommerce. WooCommerce keeps codes in lower case, BigCommerce as
+          typed. A discount staff typed into a
           Shopify order by hand is there under its title, such as "Custom
           discount". A code is the store's own text, and the same code in
           two stores is two codes.
@@ -1584,7 +1627,10 @@ datasets:
       Where the platform cannot tell a refunded tip from a refund of goods,
       as at Shopify, the tip counts as a refund. Its metrics count only the
       refunds of orders the store's sales reports count (in_sales_reports),
-      as those reports count returns.
+      as those reports count returns. At BigCommerce a refund carries its
+      order's flag, and an order refunded in full (status Refunded) is not
+      in the reports, so its refunds are in no refund metric: they are not
+      all the money paid back.
     ai_context:
       synonyms: [returns, refunds issued, money back]
     fields:
@@ -1627,7 +1673,8 @@ datasets:
           Date the refund was made, in the store's time zone: the date the
           store's reports date it by. Shopify: the date it was processed;
           for a refund imported with a past date, that date, not the day
-          it was recorded. WooCommerce: the date it was created.
+          it was recorded. WooCommerce and BigCommerce: the date it was
+          created.
         datatype: Date
         dimension: {is_time: true}
         ai_context:
@@ -1650,7 +1697,7 @@ datasets:
         expression: {sql: refund_time}
         description: >
           Time of refund_date, UTC: when the refund was processed (Shopify)
-          or created (WooCommerce).
+          or created (WooCommerce, BigCommerce).
         datatype: DateTimeTz
         ai_context:
           synonyms: [refund timestamp]
@@ -1679,7 +1726,9 @@ datasets:
           Money paid back, with the tax paid back, by the date the refund was
           made. For refunds by the date of their order, use
           orders.refunded_amount. "Refunds in September" means
-          refunds.refunds_total by refunds.refund_month.
+          refunds.refunds_total by refunds.refund_month. At BigCommerce it
+          leaves out the refunds of orders refunded in full, which the
+          reports do not count: not all the money paid back.
         datatype: Decimal
         ai_context:
           synonyms: [refunded, refunds issued, money returned, returns amount]
@@ -1692,9 +1741,9 @@ datasets:
       row for each order on order_date, one for each refund on the day it
       was made, and at Shopify one for each cancellation on the day of the
       cancel, taking back what the refunds did not. Only orders the reports
-      count (orders.in_sales_reports) have events. The events of an order
-      add up to its total less refunded_total, and to 0 for an order
-      cancelled at Shopify. Use it for sales in a period.
+      count (orders.in_sales_reports) have events. The events of an order add
+      up to its total less refunded_total, and to 0 for an order cancelled at
+      Shopify. Use it for sales in a period.
     ai_context:
       synonyms: [sales over time, sales by date, sales ledger, sales reversals]
     fields:
@@ -1718,7 +1767,8 @@ datasets:
           What happened: order (the order counted as a sale), refund, or
           cancellation (Shopify only; WooCommerce's reports leave a
           cancelled order out by default, or count it as a sale where the
-          store keeps cancelled orders in them).
+          store keeps cancelled orders in them, and BigCommerce's always
+          leave it out).
         datatype: String
         dimension: {is_time: false}
         ai_context:
@@ -1843,10 +1893,11 @@ datasets:
         description: >
           active when customers can buy it: at Shopify ACTIVE, and UNLISTED
           (sold through a link, hidden from search); at WooCommerce
-          published. draft: at Shopify DRAFT; at WooCommerce a draft, pending
-          review or scheduled. archived: at Shopify ARCHIVED; at WooCommerce
-          private, seen only by the store's staff. Empty for a status the
-          source adds later.
+          published; at BigCommerce shown on the storefront and not disabled.
+          draft: at Shopify DRAFT; at WooCommerce a draft, pending review or
+          scheduled; at BigCommerce hidden or disabled. archived: at Shopify
+          ARCHIVED; at WooCommerce private, seen only by the store's staff;
+          BigCommerce has none. Empty for a status the source adds later.
         datatype: String
         dimension: {is_time: false}
         ai_context:
@@ -2006,7 +2057,7 @@ datasets:
         expression: {sql: brand}
         description: >
           The product's brand: the vendor at Shopify, a product brand at
-          WooCommerce (line_brands.brand).
+          WooCommerce and BigCommerce (line_brands.brand).
         datatype: String
         dimension: {is_time: false}
         ai_context:

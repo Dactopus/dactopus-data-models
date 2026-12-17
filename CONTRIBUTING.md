@@ -61,7 +61,7 @@ on ClickHouse 26.8, the LTS release, and the unions job on the latest,
       macros/union.sql        the view and its test (same file in every union)
       models/schema.yml       the columns the Ossie model reads, with types
     evals/                    questions for an agent over your build (evals/README.md)
-    tests/<source>/           fixture.sql, check_numbers.py; Shopify and WooCommerce
+    tests/<source>/           fixture.sql, check_numbers.py; the commerce packages
                               also windows.sql, questions.yaml and canon*/ (CSV tables)
     tests/commerce/tables.sql the canonical commerce tables in standard SQL
     tests/check_*.py          contracts, deployment.yml, freshness, settings, unions,
@@ -80,8 +80,8 @@ deployment chooses; the Ossie model names it without a database, so one
 model serves any database dactopus-ossie-clickhouse connects to. Every
 package declares the type of each column it writes, and the columns the
 Ossie model reads come first, in the order it reads them, with the same
-types in every package of the domain, so the tables of Shopify and
-WooCommerce add up with `UNION ALL`. Packages and entities are released
+types in every package of the domain, so the tables of Shopify,
+WooCommerce and BigCommerce add up with `UNION ALL`. Packages and entities are released
 together under one version.
 
 ## What a source package is
@@ -211,7 +211,7 @@ queries or from the source's documentation, cited next to the code.
   with `check_numbers.py` between builds. Then `deployment.yml`, the
   contracts and the Ossie model against the built tables, freshness, a
   build under another label, and `tests/check_settings.py` for each
-  guarded variable. Shopify and WooCommerce add the retention windows,
+  guarded variable. The commerce packages add the retention windows,
   a build in two time zones and the `canon*` files.
 - The unions job builds every package on the latest ClickHouse, the
   three unions over them, and compares answers (`tests/check_union.py`),
