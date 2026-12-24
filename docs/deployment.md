@@ -20,10 +20,10 @@ WooCommerce, `subdirectory: sources/woocommerce`; for BigCommerce,
 ```yaml
 packages:
   - git: https://github.com/Dactopus/dactopus-data-models.git
-    revision: v0.14.0
+    revision: v0.15.0
     subdirectory: sources/ga4
   - git: https://github.com/Dactopus/dactopus-data-models.git
-    revision: v0.14.0
+    revision: v0.15.0
     subdirectory: sources/shopify
 ```
 

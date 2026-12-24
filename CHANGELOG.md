@@ -5,6 +5,16 @@ versions follow [Semantic Versioning](https://semver.org) as the
 README's [Versioning](README.md#versioning) section applies them. What a
 deployment does to move to a release: [UPGRADING.md](UPGRADING.md).
 
+## [0.15.0] - 2026-12-24
+
+### Changed
+
+- Test the models with dactopus-ossie-clickhouse 0.21.0 ([#91](https://github.com/Dactopus/dactopus-data-models/pull/91))
+
+### Added
+
+- Add the BigCommerce package, `sources/bigcommerce`, which builds the commerce tables from the REST Management API's orders, refunds and catalog, with an export recipe; the commerce model's descriptions say how BigCommerce counts, and a union takes its stores ([#90](https://github.com/Dactopus/dactopus-data-models/pull/90))
+
 ## [0.14.0] - 2026-12-17
 
 _A sum over no rows answers 0 now, which changes a question that looks for missing groups with a sum `IS NULL` ([Upgrading](UPGRADING.md#0140))._
@@ -343,6 +353,7 @@ _Initial release._
 - Add the GA4 package `sources/ga4`, over the BigQuery export ([`e186a97`](https://github.com/Dactopus/dactopus-data-models/commit/e186a97))
 - Add the web_analytics model `entities/web_analytics.yaml` ([`0076e69`](https://github.com/Dactopus/dactopus-data-models/commit/0076e69))
 
+[0.15.0]: https://github.com/Dactopus/dactopus-data-models/releases/tag/v0.15.0
 [0.14.0]: https://github.com/Dactopus/dactopus-data-models/releases/tag/v0.14.0
 [0.13.1]: https://github.com/Dactopus/dactopus-data-models/releases/tag/v0.13.1
 [0.13.0]: https://github.com/Dactopus/dactopus-data-models/releases/tag/v0.13.0
