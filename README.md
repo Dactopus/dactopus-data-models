@@ -56,7 +56,7 @@ ask the commerce model about them. You need
 and [dactopus-ossie-clickhouse](https://github.com/Dactopus/dactopus-ossie-clickhouse)
 0.15.0 or later with its MCP server
 (`pip install "dactopus-ossie-clickhouse[mcp]"`).
-The models are tested with dactopus-ossie-clickhouse 0.20.0.
+The models are tested with dactopus-ossie-clickhouse 0.21.0.
 
 Add this profile to `~/.dbt/profiles.yml` (packages ship none). Over
 TLS, as ClickHouse Cloud requires, add `secure: true`, set the HTTPS
